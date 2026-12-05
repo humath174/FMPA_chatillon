@@ -31,8 +31,10 @@
       <label for="theme">Nom de la FMPA</label>
       <input id="theme" placeholder="ex : ARI, secours routier, SUAP…" autocomplete="off" enterkeyhint="next">
       <div class="ligne2">
-        <div><label for="responsable">Formateur 1</label><input id="responsable" placeholder="Nom" autocomplete="off"></div>
-        <div><label for="formateur2">Formateur 2</label><input id="formateur2" placeholder="Nom" autocomplete="off"></div>
+        <div><label for="responsable">Formateur 1</label><select id="responsable"></select>
+          <input id="responsableAutre" class="cache" placeholder="Nom du formateur" autocomplete="off" style="margin-top:6px"></div>
+        <div><label for="formateur2">Formateur 2</label><select id="formateur2"></select>
+          <input id="formateur2Autre" class="cache" placeholder="Nom du formateur" autocomplete="off" style="margin-top:6px"></div>
       </div>
     </div>
 
@@ -83,7 +85,30 @@ const SERVICES = [
   { s: 'garde', lib: '🚒 Garde' },
   { s: 'dispo', lib: '📟 Dispo' },
 ];
-const CHAMPS = ['date', 'theme', 'duree', 'responsable', 'formateur2'];
+const CHAMPS = ['date', 'theme', 'duree'];
+const FORM = ['responsable', 'formateur2']; // listes déroulantes de formateurs
+const AUTRE = '__autre__';
+const getForm = (k) => ($(k).value === AUTRE ? $(k + 'Autre').value.trim() : $(k).value);
+function majAutre(k) { $(k + 'Autre').classList.toggle('cache', $(k).value !== AUTRE); }
+function setForm(k, val) {
+  const connu = !val || [...$(k).options].some((o) => o.value === val);
+  $(k).value = connu ? val || '' : AUTRE;
+  $(k + 'Autre').value = connu ? '' : val;
+  majAutre(k);
+}
+const valeurs = () => ({ ...Object.fromEntries(CHAMPS.map((k) => [k, $(k).value])), ...Object.fromEntries(FORM.map((k) => [k, getForm(k)])) });
+function remplirFormateurs() {
+  const groupes = {};
+  agents.forEach((a) => (groupes[a.equipe] ||= []).push(a));
+  const opts = '<option value="">— Choisir un formateur —</option>' +
+    Object.keys(groupes).sort((x, y) => x.localeCompare(y, 'fr', { numeric: true })).map((g) =>
+      `<optgroup label="${esc(g)}">${groupes[g].map((a) => { const v = `${a.grade} ${a.nom} ${a.prenom}`.trim(); return `<option value="${esc(v)}">${esc(a.nom)} ${esc(a.prenom)} – ${esc(a.grade)}</option>`; }).join('')}</optgroup>`).join('') +
+    `<option value="${AUTRE}">Autre personne (saisir un nom)…</option>`;
+  FORM.forEach((k) => {
+    $(k).innerHTML = opts;
+    $(k).onchange = () => { majAutre(k); if (!$(k + 'Autre').classList.contains('cache')) $(k + 'Autre').focus(); sauverBrouillon(); };
+  });
+}
 const nouveau = (renfort = false, statut = null) => ({ statut, commentaire: '', renfort, service: '', interventions: [] });
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -96,13 +121,14 @@ const brouillonKey = () => `fmpa-brouillon-${equipe.id}`;
 function sauverBrouillon() {
   if (!equipe) return;
   localStorage.setItem(brouillonKey(), JSON.stringify({
-    saisie, ...Object.fromEntries(CHAMPS.map((k) => [k, $(k).value])),
+    saisie, ...valeurs(),
   }));
 }
 
 async function init() {
   [equipes, agents] = await Promise.all([fetch('api/equipes').then((r) => r.json()), fetch('api/agents').then((r) => r.json())]);
   $('chargement').remove();
+  remplirFormateurs();
   $('listeEquipes').innerHTML = equipes.map((e) => `<button data-id="${e.id}">${esc(e.nom)}</button>`).join('')
     || '<p class="vide">Aucune équipe configurée.</p>';
   $('listeEquipes').onclick = (ev) => { const b = ev.target.closest('button'); if (b) choisir(b.dataset.id); };
@@ -114,7 +140,8 @@ function choisir(id) {
   equipe = equipes.find((e) => e.id === id);
   saisie = {};
   $('date').valueAsDate = new Date();
-  ['theme', 'duree', 'responsable', 'formateur2'].forEach((k) => ($(k).value = ''));
+  ['theme', 'duree'].forEach((k) => ($(k).value = ''));
+  FORM.forEach((k) => setForm(k, ''));
   agents.filter((a) => a.equipeId === id).forEach((a) => (saisie[a.id] = nouveau()));
   const b = JSON.parse(localStorage.getItem(brouillonKey()) || 'null');
   if (b) {
@@ -124,6 +151,7 @@ function choisir(id) {
       saisie[k] = { ...nouveau(), ...v, interventions: v.interventions || [] };
     }
     CHAMPS.forEach((k) => b[k] && ($(k).value = b[k]));
+    FORM.forEach((k) => setForm(k, b[k] || ''));
   }
   $('etapeEquipe').classList.add('cache');
   $('etapeSaisie').classList.remove('cache');
@@ -222,7 +250,7 @@ document.addEventListener('input', (ev) => {
     it[t.classList.contains('t-debut') ? 'debut' : 'fin'] = t.value;
     t.closest('.inter').classList.remove('bad');
     sauverBrouillon();
-  } else if (CHAMPS.includes(t.id)) sauverBrouillon();
+  } else if (CHAMPS.includes(t.id) || t.id.endsWith('Autre')) sauverBrouillon();
 });
 
 $('ajouterRenfort').onclick = () => {
@@ -285,7 +313,7 @@ $('valider').onclick = async () => {
   try {
     const r = await fetch('api/fmpa', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ equipeId: equipe.id, ...Object.fromEntries(CHAMPS.map((k) => [k, $(k).value])), lignes }),
+      body: JSON.stringify({ equipeId: equipe.id, ...valeurs(), lignes }),
     });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Erreur');
