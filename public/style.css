@@ -74,7 +74,7 @@ input[type=date] { min-width: 0; -webkit-appearance: none; appearance: none; min
 .agent .nom small { font-weight: 400; color: var(--gris); }
 .tag { font-size: .72rem; background: #eef2ff; color: var(--bleu); padding: 2px 8px; border-radius: 99px; font-weight: 600; white-space: nowrap; }
 .retirer { background: none; border: 0; color: var(--gris); font-size: 1.3rem; padding: 0 4px; }
-.statuts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.statuts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
 .statuts button {
   border: 2px solid var(--bord); background: #fff; border-radius: 10px; padding: 10px 2px; font-size: .78rem; font-weight: 600; color: var(--gris);
   display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
@@ -124,3 +124,16 @@ th { color: var(--gris); font-weight: 600; font-size: .8rem; }
   body { background: #fff; padding: 0; }
   .carte { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
 }
+
+/* Garde / dispo + interventions */
+.service { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--bord); }
+.service .lbl { font-size: .8rem; color: var(--gris); display: block; margin-bottom: 6px; }
+.choix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.choix button { border: 2px solid var(--bord); background: #fff; border-radius: 10px; padding: 10px 4px; font-weight: 600; color: var(--gris); font-size: .9rem; cursor: pointer; }
+.choix button.on { background: var(--orange); border-color: var(--orange); color: #fff; }
+.choix button.on[data-svc=""] { background: var(--gris); border-color: var(--gris); }
+.inters { margin-top: 10px; }
+.inters .lbl2 { font-size: .8rem; color: var(--gris); margin-bottom: 6px; display: block; }
+.inter { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.inter input { flex: 1; min-width: 0; }
+.inter.bad input { border-color: var(--rouge); }

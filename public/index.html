@@ -28,15 +28,12 @@
         <div><label for="date">Date</label><input type="date" id="date"></div>
         <div><label for="duree">Durée</label><input id="duree" placeholder="ex : 2h" inputmode="text"></div>
       </div>
-      <label for="theme">Thème de la manœuvre</label>
-      <input id="theme" placeholder="ex : ARI, secours routier, SUAP…" list="themes">
-      <datalist id="themes">
-        <option>ARI</option><option>Incendie – établissement de tuyaux</option><option>Secours routier</option>
-        <option>SUAP – secourisme</option><option>Échelles</option><option>Sauvetage / mise en sécurité</option>
-        <option>Risques chimiques / NRBC</option><option>Sport</option><option>Connaissance du secteur</option>
-      </datalist>
-      <label for="responsable">Responsable de la manœuvre</label>
-      <input id="responsable" placeholder="Nom du responsable">
+      <label for="theme">Nom de la FMPA</label>
+      <input id="theme" placeholder="ex : ARI, secours routier, SUAP…" autocomplete="off" enterkeyhint="next">
+      <div class="ligne2">
+        <div><label for="responsable">Formateur 1</label><input id="responsable" placeholder="Nom" autocomplete="off"></div>
+        <div><label for="formateur2">Formateur 2</label><input id="formateur2" placeholder="Nom" autocomplete="off"></div>
+      </div>
     </div>
 
     <h2>Agents de l'équipe</h2>
@@ -79,9 +76,15 @@
 const STATUTS = [
   { s: 'present', ico: '✅', lib: 'Présent' },
   { s: 'absent', ico: '❌', lib: 'Absent' },
-  { s: 'garde', ico: '🚒', lib: 'Garde/Astr.' },
   { s: 'autre', ico: '📝', lib: 'Autre' },
 ];
+const SERVICES = [
+  { s: '', lib: 'Aucun' },
+  { s: 'garde', lib: '🚒 Garde' },
+  { s: 'dispo', lib: '📟 Dispo' },
+];
+const CHAMPS = ['date', 'theme', 'duree', 'responsable', 'formateur2'];
+const nouveau = (renfort = false, statut = null) => ({ statut, commentaire: '', renfort, service: '', interventions: [] });
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -93,7 +96,7 @@ const brouillonKey = () => `fmpa-brouillon-${equipe.id}`;
 function sauverBrouillon() {
   if (!equipe) return;
   localStorage.setItem(brouillonKey(), JSON.stringify({
-    saisie, date: $('date').value, theme: $('theme').value, duree: $('duree').value, responsable: $('responsable').value,
+    saisie, ...Object.fromEntries(CHAMPS.map((k) => [k, $(k).value])),
   }));
 }
 
@@ -111,12 +114,16 @@ function choisir(id) {
   equipe = equipes.find((e) => e.id === id);
   saisie = {};
   $('date').valueAsDate = new Date();
-  ['theme', 'duree', 'responsable'].forEach((k) => ($(k).value = ''));
-  agents.filter((a) => a.equipeId === id).forEach((a) => (saisie[a.id] = { statut: null, commentaire: '', renfort: false }));
+  ['theme', 'duree', 'responsable', 'formateur2'].forEach((k) => ($(k).value = ''));
+  agents.filter((a) => a.equipeId === id).forEach((a) => (saisie[a.id] = nouveau()));
   const b = JSON.parse(localStorage.getItem(brouillonKey()) || 'null');
   if (b) {
-    for (const [k, v] of Object.entries(b.saisie || {})) if (agents.some((a) => a.id === k)) saisie[k] = v;
-    ['date', 'theme', 'duree', 'responsable'].forEach((k) => b[k] && ($(k).value = b[k]));
+    for (const [k, v] of Object.entries(b.saisie || {})) {
+      if (!agents.some((a) => a.id === k)) continue;
+      if (v.statut === 'garde') { v.statut = 'present'; v.service = 'garde'; } // ancien brouillon
+      saisie[k] = { ...nouveau(), ...v, interventions: v.interventions || [] };
+    }
+    CHAMPS.forEach((k) => b[k] && ($(k).value = b[k]));
   }
   $('etapeEquipe').classList.add('cache');
   $('etapeSaisie').classList.remove('cache');
@@ -129,11 +136,24 @@ function choisir(id) {
 
 function carteAgent(a, renfort) {
   const v = saisie[a.id];
+  let service = '';
+  if (v.statut === 'present') {
+    service = `<div class="service"><span class="lbl">Service ce jour-là</span>
+      <div class="choix">${SERVICES.map((x) => `<button data-svc="${x.s}" class="${v.service === x.s ? 'on' : ''}">${x.lib}</button>`).join('')}</div>
+      ${v.service ? `<div class="inters"><span class="lbl2">Interventions (heures)</span>
+        ${v.interventions.map((it, i) => `<div class="inter" data-i="${i}"><span>🚨</span>
+          <input type="time" class="t-debut" value="${esc(it.debut)}" aria-label="Heure de début"><span>→</span>
+          <input type="time" class="t-fin" value="${esc(it.fin)}" aria-label="Heure de fin">
+          <button class="retirer" data-act="rminter" aria-label="Retirer">✕</button></div>`).join('')}
+        <button class="btn sec petit" data-act="addinter">+ Ajouter une intervention</button></div>` : ''}
+    </div>`;
+  }
   return `<div class="agent ${v.statut ? 's-' + v.statut : ''}" data-id="${a.id}">
     <div class="nom"><span>${esc(a.nom)} ${esc(a.prenom)} <small>${esc(a.grade)}</small></span>
       ${renfort ? `<span><span class="tag">${esc(a.equipe)}</span><button class="retirer" data-act="retirer" aria-label="Retirer">✕</button></span>` : ''}</div>
     <div class="statuts">${STATUTS.map((s) => `<button data-s="${s.s}" class="${v.statut === s.s ? 'on' : ''}"><span class="ico">${s.ico}</span>${s.lib}</button>`).join('')}</div>
     ${v.statut === 'autre' || v.statut === 'absent' ? `<input class="motif" placeholder="${v.statut === 'autre' ? 'Préciser (congé, formation, arrêt…)' : 'Motif (facultatif)'}" value="${esc(v.commentaire)}">` : ''}
+    ${service}
   </div>`;
 }
 
@@ -156,8 +176,10 @@ function rendre() {
 function compter() {
   const v = Object.values(saisie);
   const n = (s) => v.filter((x) => x.statut === s).length;
+  const sv = (s) => v.filter((x) => x.statut === 'present' && x.service === s).length;
   const reste = v.filter((x) => !x.statut).length;
-  $('compteurs').innerHTML = `<span>✅ <b>${n('present')}</b></span><span>❌ <b>${n('absent')}</b></span><span>🚒 <b>${n('garde')}</b></span><span>📝 <b>${n('autre')}</b></span>` +
+  $('compteurs').innerHTML = `<span>✅ <b>${n('present')}</b></span><span>❌ <b>${n('absent')}</b></span><span>📝 <b>${n('autre')}</b></span>` +
+    (sv('garde') ? `<span>🚒 garde <b>${sv('garde')}</b></span>` : '') + (sv('dispo') ? `<span>📟 dispo <b>${sv('dispo')}</b></span>` : '') +
     (reste ? `<span style="color:var(--rouge)">À remplir : <b style="color:var(--rouge)">${reste}</b></span>` : '');
   $('valider').textContent = reste ? `Valider (${reste} restant${reste > 1 ? 's' : ''})` : 'Valider la FMPA';
 }
@@ -166,24 +188,47 @@ document.addEventListener('click', (ev) => {
   const carte = ev.target.closest('.agent');
   if (!carte) return;
   const id = carte.dataset.id;
+  const v = saisie[id];
   const bs = ev.target.closest('.statuts button');
   if (bs) {
-    saisie[id].statut = bs.dataset.s;
-    if (!['autre', 'absent'].includes(bs.dataset.s)) saisie[id].commentaire = '';
+    v.statut = bs.dataset.s;
+    if (v.statut !== 'present') { v.service = ''; v.interventions = []; }
+    if (!['autre', 'absent'].includes(v.statut)) v.commentaire = '';
     rendre(); sauverBrouillon();
-    if (bs.dataset.s === 'autre') document.querySelector(`.agent[data-id="${id}"] .motif`)?.focus();
+    if (v.statut === 'autre') document.querySelector(`.agent[data-id="${id}"] .motif`)?.focus();
+    return;
+  }
+  const sb = ev.target.closest('[data-svc]');
+  if (sb) {
+    v.service = sb.dataset.svc;
+    if (!v.service) v.interventions = [];
+    rendre(); sauverBrouillon();
+    return;
+  }
+  if (ev.target.closest('[data-act="addinter"]')) { v.interventions.push({ debut: '', fin: '' }); rendre(); sauverBrouillon(); return; }
+  if (ev.target.closest('[data-act="rminter"]')) {
+    v.interventions.splice(Number(ev.target.closest('.inter').dataset.i), 1);
+    rendre(); sauverBrouillon();
+    return;
   }
   if (ev.target.closest('[data-act="retirer"]')) { delete saisie[id]; rendre(); sauverBrouillon(); }
 });
 document.addEventListener('input', (ev) => {
-  if (ev.target.classList.contains('motif')) { saisie[ev.target.closest('.agent').dataset.id].commentaire = ev.target.value; sauverBrouillon(); }
-  else if (['date', 'theme', 'duree', 'responsable'].includes(ev.target.id)) sauverBrouillon();
+  const t = ev.target;
+  $('erreur').classList.add('cache');
+  if (t.classList.contains('motif')) { saisie[t.closest('.agent').dataset.id].commentaire = t.value; sauverBrouillon(); }
+  else if (t.classList.contains('t-debut') || t.classList.contains('t-fin')) {
+    const it = saisie[t.closest('.agent').dataset.id].interventions[Number(t.closest('.inter').dataset.i)];
+    it[t.classList.contains('t-debut') ? 'debut' : 'fin'] = t.value;
+    t.closest('.inter').classList.remove('bad');
+    sauverBrouillon();
+  } else if (CHAMPS.includes(t.id)) sauverBrouillon();
 });
 
 $('ajouterRenfort').onclick = () => {
   const id = $('selRenfort').value;
   if (!id) return;
-  saisie[id] = { statut: 'present', commentaire: '', renfort: true };
+  saisie[id] = nouveau(true, 'present');
   rendre(); sauverBrouillon();
 };
 $('selRenfort').onchange = () => $('ajouterRenfort').click();
@@ -201,38 +246,57 @@ $('btnChanger').onclick = () => {
   location.href = location.pathname;
 };
 
-$('valider').onclick = async () => {
+function alerte(msg, el) {
   const err = $('erreur');
-  err.classList.add('cache');
+  err.textContent = msg;
+  err.classList.remove('cache');
+  (el || err).scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+const secoue = (el) => el?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 300, iterations: 2 });
+
+$('valider').onclick = async () => {
+  $('erreur').classList.add('cache');
+  if (!$('theme').value.trim()) {
+    $('theme').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('theme').focus();
+    return alerte('Indiquez le nom de la FMPA.', $('theme'));
+  }
   const manquants = Object.entries(saisie).filter(([, v]) => !v.statut);
   if (manquants.length) {
     const el = document.querySelector(`.agent[data-id="${manquants[0][0]}"]`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    el?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 300, iterations: 2 });
-    return;
+    return secoue(el);
   }
   if (!Object.keys(saisie).length) return;
+  // heures d'intervention : lignes vides ignorées, lignes incomplètes refusées
+  const lignes = [];
+  for (const [agentId, v] of Object.entries(saisie)) {
+    const interventions = v.statut === 'present' && v.service ? v.interventions.filter((it) => it.debut || it.fin) : [];
+    const mauvaise = interventions.findIndex((it) => !it.debut || !it.fin);
+    if (mauvaise >= 0) {
+      const a = agents.find((x) => x.id === agentId);
+      const el = document.querySelector(`.agent[data-id="${agentId}"] .inter[data-i="${v.interventions.indexOf(interventions[mauvaise])}"]`);
+      el?.classList.add('bad');
+      return alerte(`Heures d'intervention incomplètes pour ${a.nom} ${a.prenom} : indiquez le début et la fin (ou retirez la ligne).`, el);
+    }
+    lignes.push({ agentId, statut: v.statut, commentaire: v.commentaire, service: v.statut === 'present' ? v.service : '', interventions });
+  }
   $('valider').disabled = true;
   try {
     const r = await fetch('api/fmpa', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        equipeId: equipe.id, date: $('date').value, theme: $('theme').value, duree: $('duree').value, responsable: $('responsable').value,
-        lignes: Object.entries(saisie).map(([agentId, v]) => ({ agentId, statut: v.statut, commentaire: v.commentaire })),
-      }),
+      body: JSON.stringify({ equipeId: equipe.id, ...Object.fromEntries(CHAMPS.map((k) => [k, $(k).value])), lignes }),
     });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Erreur');
     localStorage.removeItem(brouillonKey());
     const v = Object.values(saisie);
-    $('resume').textContent = `${equipe.nom} – ${$('date').value.split('-').reverse().join('/')} : ${v.filter((x) => x.statut === 'present').length} présent(s) sur ${v.length}.`;
+    $('resume').textContent = `${$('theme').value.trim()} – ${equipe.nom} – ${$('date').value.split('-').reverse().join('/')} : ${v.filter((x) => x.statut === 'present').length} présent(s) sur ${v.length}.`;
     ['etapeSaisie', 'barre', 'btnChanger'].forEach((k) => $(k).classList.add('cache'));
     $('etapeOk').classList.remove('cache');
     window.scrollTo(0, 0);
   } catch (e) {
-    err.textContent = 'Envoi impossible : ' + e.message + '. Votre saisie est conservée, réessayez.';
-    err.classList.remove('cache');
-    err.scrollIntoView({ behavior: 'smooth' });
+    alerte('Envoi impossible : ' + e.message + '. Votre saisie est conservée, réessayez.');
   } finally {
     $('valider').disabled = false;
   }
