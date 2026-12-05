@@ -15,14 +15,15 @@
 
 <main>
   <!-- Connexion -->
-  <section id="login" class="cache">
-    <div class="carte" style="margin-top:30px">
-      <label for="mdp">Mot de passe</label>
-      <input type="password" id="mdp" autocomplete="current-password">
+  <section id="login">
+    <form class="carte" id="formLogin" style="margin-top:30px" onsubmit="return false">
+      <label for="mdp">Mot de passe du chef de centre</label>
+      <input type="password" id="mdp" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="voir" style="width:auto"> Afficher le mot de passe</label>
       <div id="errLogin" class="erreur cache"></div>
       <div style="height:12px"></div>
-      <button class="btn" id="btnLogin">Se connecter</button>
-    </div>
+      <button class="btn" id="btnLogin" type="submit">Se connecter</button>
+    </form>
   </section>
 
   <section id="app" class="cache">
@@ -117,7 +118,7 @@ async function api(url, opts = {}) {
   return j;
 }
 
-function montrerLogin() { $('login').classList.remove('cache'); $('app').classList.add('cache'); $('deco').classList.add('cache'); $('mdp').focus(); }
+function montrerLogin() { $('login').classList.remove('cache'); $('app').classList.add('cache'); $('deco').classList.add('cache'); }
 
 async function demarrer() {
   $('login').classList.add('cache'); $('app').classList.remove('cache'); $('deco').classList.remove('cache');
@@ -176,13 +177,18 @@ async function chargerQr() {
 }
 
 // --- Événements ---
-$('btnLogin').onclick = async () => {
-  $('errLogin').classList.add('cache');
-  const r = await fetch('api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('mdp').value }) });
-  if (r.ok) { $('mdp').value = ''; demarrer(); }
-  else { $('errLogin').textContent = 'Mot de passe incorrect'; $('errLogin').classList.remove('cache'); }
+$('voir').onchange = () => ($('mdp').type = $('voir').checked ? 'text' : 'password');
+$('formLogin').onsubmit = async (e) => {
+  e.preventDefault();
+  const err = $('errLogin');
+  err.classList.add('cache');
+  try {
+    const r = await fetch('api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('mdp').value }) });
+    if (r.ok) { $('mdp').value = ''; return demarrer(); }
+    err.textContent = r.status === 401 ? 'Mot de passe incorrect' : `Erreur du serveur (${r.status}). Vérifiez la configuration sur Netlify.`;
+  } catch { err.textContent = 'Connexion impossible. Vérifiez votre réseau.'; }
+  err.classList.remove('cache');
 };
-$('mdp').onkeydown = (e) => e.key === 'Enter' && $('btnLogin').click();
 $('deco').onclick = async () => { await fetch('api/admin/logout', { method: 'POST' }); montrerLogin(); };
 
 document.querySelector('.onglets').onclick = (e) => {
@@ -241,7 +247,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-fetch('api/admin/check').then((r) => (r.ok ? demarrer() : montrerLogin()));
+fetch('api/admin/check').then((r) => { if (r.ok) demarrer(); }).catch(() => {});
 </script>
 </body>
 </html>
