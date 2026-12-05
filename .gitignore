@@ -3,3 +3,4 @@ node_modules
 .netlify
 data
 *.zip
+import_*.txt

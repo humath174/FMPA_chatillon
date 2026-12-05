@@ -24,18 +24,17 @@
   <!-- Étape 2 : saisie -->
   <section id="etapeSaisie" class="cache">
     <div class="carte">
+      <label for="date" style="margin-top:0">Date</label>
+      <input type="date" id="date">
       <div class="ligne2">
-        <div><label for="date">Date</label><input type="date" id="date"></div>
-        <div><label for="duree">Durée</label><input id="duree" placeholder="ex : 2h" inputmode="text"></div>
+        <div><label for="heureDebut">Heure de début</label><input type="time" id="heureDebut"></div>
+        <div><label for="heureFin">Heure de fin</label><input type="time" id="heureFin"></div>
       </div>
       <label for="theme">Nom de la FMPA</label>
       <input id="theme" placeholder="ex : ARI, secours routier, SUAP…" autocomplete="off" enterkeyhint="next">
-      <div class="ligne2">
-        <div><label for="responsable">Formateur 1</label><select id="responsable"></select>
-          <input id="responsableAutre" class="cache" placeholder="Nom du formateur" autocomplete="off" style="margin-top:6px"></div>
-        <div><label for="formateur2">Formateur 2</label><select id="formateur2"></select>
-          <input id="formateur2Autre" class="cache" placeholder="Nom du formateur" autocomplete="off" style="margin-top:6px"></div>
-      </div>
+      <label>Formateur(s)</label>
+      <div id="formateurs"></div>
+      <button class="btn sec petit" id="addFormateur" type="button" style="margin-top:4px">+ Ajouter un formateur</button>
     </div>
 
     <h2>Agents de l'équipe</h2>
@@ -75,6 +74,8 @@
 </div>
 
 <script>
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUTS = [
   { s: 'present', ico: '✅', lib: 'Présent' },
   { s: 'absent', ico: '❌', lib: 'Absent' },
@@ -82,36 +83,53 @@ const STATUTS = [
 ];
 const SERVICES = [
   { s: '', lib: 'Aucun' },
-  { s: 'garde', lib: '🚒 Garde' },
-  { s: 'dispo', lib: '📟 Dispo' },
+  { s: 'garde', lib: 'Garde' },
+  { s: 'astreinte', lib: 'Astreinte' },
+  { s: 'autre', lib: 'Autre' },
 ];
-const CHAMPS = ['date', 'theme', 'duree'];
-const FORM = ['responsable', 'formateur2']; // listes déroulantes de formateurs
+const CHAMPS = ['date', 'theme', 'heureDebut', 'heureFin'];
 const AUTRE = '__autre__';
-const getForm = (k) => ($(k).value === AUTRE ? $(k + 'Autre').value.trim() : $(k).value);
-function majAutre(k) { $(k + 'Autre').classList.toggle('cache', $(k).value !== AUTRE); }
-function setForm(k, val) {
-  const connu = !val || [...$(k).options].some((o) => o.value === val);
-  $(k).value = connu ? val || '' : AUTRE;
-  $(k + 'Autre').value = connu ? '' : val;
-  majAutre(k);
-}
-const valeurs = () => ({ ...Object.fromEntries(CHAMPS.map((k) => [k, $(k).value])), ...Object.fromEntries(FORM.map((k) => [k, getForm(k)])) });
-function remplirFormateurs() {
+let formateurs = [{ sel: '', autre: '' }]; // 1 formateur par défaut, on peut en ajouter
+let optsFormateurs = '';
+const nomFormateurs = () => formateurs.map((f) => (f.sel === AUTRE ? f.autre.trim() : f.sel)).filter(Boolean);
+const valeurs = () => ({ ...Object.fromEntries(CHAMPS.map((k) => [k, $(k).value])), formateurs: nomFormateurs() });
+
+function prepFormateurs() {
   const groupes = {};
   agents.forEach((a) => (groupes[a.equipe] ||= []).push(a));
-  const opts = '<option value="">— Choisir un formateur —</option>' +
+  optsFormateurs = '<option value="">— Choisir un formateur —</option>' +
     Object.keys(groupes).sort((x, y) => x.localeCompare(y, 'fr', { numeric: true })).map((g) =>
       `<optgroup label="${esc(g)}">${groupes[g].map((a) => { const v = `${a.grade} ${a.nom} ${a.prenom}`.trim(); return `<option value="${esc(v)}">${esc(a.nom)} ${esc(a.prenom)} – ${esc(a.grade)}</option>`; }).join('')}</optgroup>`).join('') +
     `<option value="${AUTRE}">Autre personne (saisir un nom)…</option>`;
-  FORM.forEach((k) => {
-    $(k).innerHTML = opts;
-    $(k).onchange = () => { majAutre(k); if (!$(k + 'Autre').classList.contains('cache')) $(k + 'Autre').focus(); sauverBrouillon(); };
-  });
 }
-const nouveau = (renfort = false, statut = null) => ({ statut, commentaire: '', renfort, service: '', interventions: [] });
-const $ = (id) => document.getElementById(id);
-const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function rendreFormateurs() {
+  $('formateurs').innerHTML = formateurs.map((f, i) => `<div class="formateur" data-i="${i}">
+    <div class="frow"><select class="f-sel" aria-label="Formateur ${i + 1}">${optsFormateurs}</select>
+      ${i ? '<button class="retirer" type="button" data-act="rmform" aria-label="Retirer ce formateur">✕</button>' : ''}</div>
+    <input class="f-autre ${f.sel === AUTRE ? '' : 'cache'}" placeholder="Nom du formateur" value="${esc(f.autre)}" autocomplete="off"></div>`).join('');
+  document.querySelectorAll('#formateurs .f-sel').forEach((el, i) => (el.value = formateurs[i].sel));
+}
+$('addFormateur').onclick = () => { formateurs.push({ sel: '', autre: '' }); rendreFormateurs(); sauverBrouillon(); };
+$('formateurs').addEventListener('change', (ev) => {
+  const row = ev.target.closest('.formateur');
+  if (!row || !ev.target.classList.contains('f-sel')) return;
+  formateurs[Number(row.dataset.i)].sel = ev.target.value;
+  const champ = row.querySelector('.f-autre');
+  champ.classList.toggle('cache', ev.target.value !== AUTRE);
+  if (ev.target.value === AUTRE) champ.focus();
+  sauverBrouillon();
+});
+$('formateurs').addEventListener('input', (ev) => {
+  if (!ev.target.classList.contains('f-autre')) return;
+  formateurs[Number(ev.target.closest('.formateur').dataset.i)].autre = ev.target.value;
+  sauverBrouillon();
+});
+$('formateurs').addEventListener('click', (ev) => {
+  if (!ev.target.closest('[data-act="rmform"]')) return;
+  formateurs.splice(Number(ev.target.closest('.formateur').dataset.i), 1);
+  rendreFormateurs(); sauverBrouillon();
+});
+const nouveau = (renfort = false, statut = null) => ({ statut, commentaire: '', renfort, service: '', precision: '', interventions: [] });
 
 let equipes = [], agents = [], equipe = null;
 // saisie : agentId -> { statut, commentaire, renfort }
@@ -121,14 +139,14 @@ const brouillonKey = () => `fmpa-brouillon-${equipe.id}`;
 function sauverBrouillon() {
   if (!equipe) return;
   localStorage.setItem(brouillonKey(), JSON.stringify({
-    saisie, ...valeurs(),
+    saisie, formateursEtat: formateurs, ...Object.fromEntries(CHAMPS.map((k) => [k, $(k).value])),
   }));
 }
 
 async function init() {
   [equipes, agents] = await Promise.all([fetch('api/equipes').then((r) => r.json()), fetch('api/agents').then((r) => r.json())]);
   $('chargement').remove();
-  remplirFormateurs();
+  prepFormateurs();
   $('listeEquipes').innerHTML = equipes.map((e) => `<button data-id="${e.id}">${esc(e.nom)}</button>`).join('')
     || '<p class="vide">Aucune équipe configurée.</p>';
   $('listeEquipes').onclick = (ev) => { const b = ev.target.closest('button'); if (b) choisir(b.dataset.id); };
@@ -140,24 +158,26 @@ function choisir(id) {
   equipe = equipes.find((e) => e.id === id);
   saisie = {};
   $('date').valueAsDate = new Date();
-  ['theme', 'duree'].forEach((k) => ($(k).value = ''));
-  FORM.forEach((k) => setForm(k, ''));
+  ['theme', 'heureDebut', 'heureFin'].forEach((k) => ($(k).value = ''));
+  formateurs = [{ sel: '', autre: '' }];
   agents.filter((a) => a.equipeId === id).forEach((a) => (saisie[a.id] = nouveau()));
   const b = JSON.parse(localStorage.getItem(brouillonKey()) || 'null');
   if (b) {
     for (const [k, v] of Object.entries(b.saisie || {})) {
       if (!agents.some((a) => a.id === k)) continue;
       if (v.statut === 'garde') { v.statut = 'present'; v.service = 'garde'; } // ancien brouillon
+      if (v.service === 'dispo') v.service = 'astreinte';
       saisie[k] = { ...nouveau(), ...v, interventions: v.interventions || [] };
     }
     CHAMPS.forEach((k) => b[k] && ($(k).value = b[k]));
-    FORM.forEach((k) => setForm(k, b[k] || ''));
+    if (Array.isArray(b.formateursEtat) && b.formateursEtat.length) formateurs = b.formateursEtat;
   }
   $('etapeEquipe').classList.add('cache');
   $('etapeSaisie').classList.remove('cache');
   $('barre').classList.remove('cache');
   $('btnChanger').classList.remove('cache');
   $('sousTitre').textContent = equipe.nom;
+  rendreFormateurs();
   rendre();
   window.scrollTo(0, 0);
 }
@@ -166,9 +186,11 @@ function carteAgent(a, renfort) {
   const v = saisie[a.id];
   let service = '';
   if (v.statut === 'present') {
+    const avecInter = ['garde', 'astreinte'].includes(v.service);
     service = `<div class="service"><span class="lbl">Service ce jour-là</span>
       <div class="choix">${SERVICES.map((x) => `<button data-svc="${x.s}" class="${v.service === x.s ? 'on' : ''}">${x.lib}</button>`).join('')}</div>
-      ${v.service ? `<div class="inters"><span class="lbl2">Interventions (heures)</span>
+      ${v.service === 'autre' ? `<input class="prec" placeholder="Préciser (ex : permanence, formation…)" value="${esc(v.precision)}" style="margin-top:8px">` : ''}
+      ${avecInter ? `<div class="inters"><span class="lbl2">Interventions (heures)</span>
         ${v.interventions.map((it, i) => `<div class="inter" data-i="${i}"><span>🚨</span>
           <input type="time" class="t-debut" value="${esc(it.debut)}" aria-label="Heure de début"><span>→</span>
           <input type="time" class="t-fin" value="${esc(it.fin)}" aria-label="Heure de fin">
@@ -207,7 +229,7 @@ function compter() {
   const sv = (s) => v.filter((x) => x.statut === 'present' && x.service === s).length;
   const reste = v.filter((x) => !x.statut).length;
   $('compteurs').innerHTML = `<span>✅ <b>${n('present')}</b></span><span>❌ <b>${n('absent')}</b></span><span>📝 <b>${n('autre')}</b></span>` +
-    (sv('garde') ? `<span>🚒 garde <b>${sv('garde')}</b></span>` : '') + (sv('dispo') ? `<span>📟 dispo <b>${sv('dispo')}</b></span>` : '') +
+    (sv('garde') ? `<span>🚒 garde <b>${sv('garde')}</b></span>` : '') + (sv('astreinte') ? `<span>📟 astreinte <b>${sv('astreinte')}</b></span>` : '') + (sv('autre') ? `<span>➕ autre service <b>${sv('autre')}</b></span>` : '') +
     (reste ? `<span style="color:var(--rouge)">À remplir : <b style="color:var(--rouge)">${reste}</b></span>` : '');
   $('valider').textContent = reste ? `Valider (${reste} restant${reste > 1 ? 's' : ''})` : 'Valider la FMPA';
 }
@@ -220,7 +242,7 @@ document.addEventListener('click', (ev) => {
   const bs = ev.target.closest('.statuts button');
   if (bs) {
     v.statut = bs.dataset.s;
-    if (v.statut !== 'present') { v.service = ''; v.interventions = []; }
+    if (v.statut !== 'present') { v.service = ''; v.precision = ''; v.interventions = []; }
     if (!['autre', 'absent'].includes(v.statut)) v.commentaire = '';
     rendre(); sauverBrouillon();
     if (v.statut === 'autre') document.querySelector(`.agent[data-id="${id}"] .motif`)?.focus();
@@ -229,7 +251,8 @@ document.addEventListener('click', (ev) => {
   const sb = ev.target.closest('[data-svc]');
   if (sb) {
     v.service = sb.dataset.svc;
-    if (!v.service) v.interventions = [];
+    if (!['garde', 'astreinte'].includes(v.service)) v.interventions = [];
+    if (v.service !== 'autre') v.precision = '';
     rendre(); sauverBrouillon();
     return;
   }
@@ -245,12 +268,13 @@ document.addEventListener('input', (ev) => {
   const t = ev.target;
   $('erreur').classList.add('cache');
   if (t.classList.contains('motif')) { saisie[t.closest('.agent').dataset.id].commentaire = t.value; sauverBrouillon(); }
+  else if (t.classList.contains('prec')) { saisie[t.closest('.agent').dataset.id].precision = t.value; sauverBrouillon(); }
   else if (t.classList.contains('t-debut') || t.classList.contains('t-fin')) {
     const it = saisie[t.closest('.agent').dataset.id].interventions[Number(t.closest('.inter').dataset.i)];
     it[t.classList.contains('t-debut') ? 'debut' : 'fin'] = t.value;
     t.closest('.inter').classList.remove('bad');
     sauverBrouillon();
-  } else if (CHAMPS.includes(t.id) || t.id.endsWith('Autre')) sauverBrouillon();
+  } else if (CHAMPS.includes(t.id)) sauverBrouillon();
 });
 
 $('ajouterRenfort').onclick = () => {
@@ -289,6 +313,10 @@ $('valider').onclick = async () => {
     $('theme').focus();
     return alerte('Indiquez le nom de la FMPA.', $('theme'));
   }
+  if (!!$('heureDebut').value !== !!$('heureFin').value) {
+    $('heureDebut').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return alerte("Indiquez l'heure de début ET l'heure de fin de la FMPA.", $('heureDebut'));
+  }
   const manquants = Object.entries(saisie).filter(([, v]) => !v.statut);
   if (manquants.length) {
     const el = document.querySelector(`.agent[data-id="${manquants[0][0]}"]`);
@@ -299,7 +327,7 @@ $('valider').onclick = async () => {
   // heures d'intervention : lignes vides ignorées, lignes incomplètes refusées
   const lignes = [];
   for (const [agentId, v] of Object.entries(saisie)) {
-    const interventions = v.statut === 'present' && v.service ? v.interventions.filter((it) => it.debut || it.fin) : [];
+    const interventions = v.statut === 'present' && ['garde', 'astreinte'].includes(v.service) ? v.interventions.filter((it) => it.debut || it.fin) : [];
     const mauvaise = interventions.findIndex((it) => !it.debut || !it.fin);
     if (mauvaise >= 0) {
       const a = agents.find((x) => x.id === agentId);
@@ -307,7 +335,7 @@ $('valider').onclick = async () => {
       el?.classList.add('bad');
       return alerte(`Heures d'intervention incomplètes pour ${a.nom} ${a.prenom} : indiquez le début et la fin (ou retirez la ligne).`, el);
     }
-    lignes.push({ agentId, statut: v.statut, commentaire: v.commentaire, service: v.statut === 'present' ? v.service : '', interventions });
+    lignes.push({ agentId, statut: v.statut, commentaire: v.commentaire, service: v.statut === 'present' ? v.service : '', precision: v.statut === 'present' && v.service === 'autre' ? v.precision : '', interventions });
   }
   $('valider').disabled = true;
   try {

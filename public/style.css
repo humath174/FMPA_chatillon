@@ -128,8 +128,8 @@ th { color: var(--gris); font-weight: 600; font-size: .8rem; }
 /* Garde / dispo + interventions */
 .service { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--bord); }
 .service .lbl { font-size: .8rem; color: var(--gris); display: block; margin-bottom: 6px; }
-.choix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.choix button { border: 2px solid var(--bord); background: #fff; border-radius: 10px; padding: 10px 4px; font-weight: 600; color: var(--gris); font-size: .9rem; cursor: pointer; }
+.choix { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.choix button { border: 2px solid var(--bord); background: #fff; border-radius: 10px; padding: 10px 4px; font-weight: 600; color: var(--gris); font-size: .82rem; cursor: pointer; }
 .choix button.on { background: var(--orange); border-color: var(--orange); color: #fff; }
 .choix button.on[data-svc=""] { background: var(--gris); border-color: var(--gris); }
 .inters { margin-top: 10px; }
@@ -137,3 +137,7 @@ th { color: var(--gris); font-weight: 600; font-size: .8rem; }
 .inter { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .inter input { flex: 1; min-width: 0; }
 .inter.bad input { border-color: var(--rouge); }
+
+.formateur { margin-bottom: 8px; }
+.frow { display: flex; gap: 8px; align-items: center; }
+.formateur .f-autre { margin-top: 6px; }

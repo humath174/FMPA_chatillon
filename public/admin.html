@@ -108,7 +108,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const frDate = (d) => d.split('-').reverse().join('/');
 const LIB = { present: 'Présent', absent: 'Absent', autre: 'Autre' };
-const SERV = { garde: 'Garde', dispo: 'Dispo' };
+const SERV = { garde: 'Garde', astreinte: 'Astreinte', autre: 'Autre' };
 let equipes = [], agents = [], editAgent = null;
 
 async function api(url, opts = {}) {
@@ -160,14 +160,16 @@ async function chargerFmpa() {
   $('seances').innerHTML = liste.map((f) => {
     const n = (s) => f.lignes.filter((l) => l.statut === s).length;
     const sv = (s) => f.lignes.filter((l) => l.service === s).length;
-    const forms = [f.responsable, f.formateur2].filter(Boolean).map(esc).join(' &amp; ');
+    const horaire = f.heureDebut && f.heureFin ? `${esc(f.heureDebut)} → ${esc(f.heureFin)}` : esc(f.duree || '');
+    const forms = f.formateurs.map(esc).join(' &amp; ');
+    const services = [sv('garde') && `${sv('garde')} garde`, sv('astreinte') && `${sv('astreinte')} astreinte`, sv('autre') && `${sv('autre')} autre service`].filter(Boolean).join(' · ');
     return `<details class="carte seance"><summary>
       <div class="titre">${frDate(f.date)} · ${esc(f.equipe)}</div>
-      <div class="meta"><b>${esc(f.theme)}</b>${f.duree ? ' · ' + esc(f.duree) : ''}${forms ? '<br>Formateurs : ' + forms : ''}</div>
+      <div class="meta"><b>${esc(f.theme)}</b>${horaire ? ' · ' + horaire : ''}${forms ? '<br>Formateur(s) : ' + forms : ''}</div>
       <div style="margin-top:6px"><span class="pastille p-present">${n('present')} présent(s)</span> <span class="pastille p-absent">${n('absent')} absent(s)</span>
-        <span class="pastille p-autre">${n('autre')} autre</span>${sv('garde') || sv('dispo') ? ` <span class="pastille p-garde">${sv('garde')} garde · ${sv('dispo')} dispo</span>` : ''}</div></summary>
+        <span class="pastille p-autre">${n('autre')} autre</span>${services ? ` <span class="pastille p-garde">${services}</span>` : ''}</div></summary>
       <table style="margin-top:10px">${f.lignes.map((l) => `<tr><td>${esc(l.nom)} ${esc(l.prenom)}<br><small style="color:var(--gris)">${esc(l.grade)}${l.renfort ? ' · renfort ' + esc(l.equipeOrigine) : ''}</small></td>
-        <td><span class="pastille p-${l.statut}">${LIB[l.statut]}</span>${l.service ? ` <span class="pastille p-garde">${SERV[l.service]}</span>` : ''}
+        <td><span class="pastille p-${l.statut}">${LIB[l.statut]}</span>${l.service ? ` <span class="pastille p-garde">${SERV[l.service]}${l.precision ? ' : ' + esc(l.precision) : ''}</span>` : ''}
         ${l.interventions.length ? `<br><small>🚨 ${l.interventions.map((i) => esc(i.debut) + ' → ' + esc(i.fin)).join(' ; ')}</small>` : ''}
         ${l.commentaire ? `<br><small>${esc(l.commentaire)}</small>` : ''}</td></tr>`).join('')}</table>
       <div style="text-align:right;margin-top:10px"><button class="btn gris petit" data-supf="${f.id}">🗑️ Supprimer cette séance</button></div>

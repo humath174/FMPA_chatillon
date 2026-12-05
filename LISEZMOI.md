@@ -3,7 +3,7 @@
 Saisie des FMPA sur téléphone via QR code, plus un espace chef de centre avec export Excel.
 
 - **Agents** : scan du QR code → choix de l'équipe → pour chaque agent : ✅ Présent / ❌ Absent / 📝 Autre.
-  Pour un agent présent : Garde ou Dispo, et si besoin les heures d'intervention. Chaque FMPA a un nom et 2 formateurs.
+  Pour un agent présent : Garde, Astreinte ou Autre, et si besoin les heures d'intervention. Chaque FMPA a un nom, des heures de début/fin et un ou plusieurs formateurs.
   Les renforts d'autres équipes s'ajoutent avec le menu déroulant.
 - **Chef de centre** : `https://VOTRE-SITE.netlify.app/admin.html` + mot de passe → séances, export Excel, gestion du personnel, QR codes à imprimer.
 
