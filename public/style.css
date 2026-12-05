@@ -141,3 +141,5 @@ th { color: var(--gris); font-weight: 600; font-size: .8rem; }
 .formateur { margin-bottom: 8px; }
 .frow { display: flex; gap: 8px; align-items: center; }
 .formateur .f-autre { margin-top: 6px; }
+
+a.btn { text-decoration: none; text-align: center; }

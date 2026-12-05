@@ -136,7 +136,7 @@ async function chargerRef() {
   [equipes, agents] = await Promise.all([api('api/equipes'), api('api/agents')]);
   const opts = equipes.map((e) => `<option value="${e.id}">${esc(e.nom)}</option>`).join('');
   const cur = $('filtreEq').value;
-  $('filtreEq').innerHTML = '<option value="">Toutes les équipes</option>' + opts;
+  $('filtreEq').innerHTML = '<option value="">Toutes les équipes</option>' + opts + '<option value="libre">Sans équipe (manœuvre)</option>';
   $('filtreEq').value = cur;
   const curA = $('agEq').value;
   $('agEq').innerHTML = opts;
@@ -172,7 +172,10 @@ async function chargerFmpa() {
         <td><span class="pastille p-${l.statut}">${LIB[l.statut]}</span>${l.service ? ` <span class="pastille p-garde">${SERV[l.service]}${l.precision ? ' : ' + esc(l.precision) : ''}</span>` : ''}
         ${l.interventions.length ? `<br><small>🚨 ${l.interventions.map((i) => esc(i.debut) + ' → ' + esc(i.fin)).join(' ; ')}</small>` : ''}
         ${l.commentaire ? `<br><small>${esc(l.commentaire)}</small>` : ''}</td></tr>`).join('')}</table>
-      <div style="text-align:right;margin-top:10px"><button class="btn gris petit" data-supf="${f.id}">🗑️ Supprimer cette séance</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">
+        <a class="btn petit" href="fiche.html?id=${f.id}" target="_blank">🖨️ Fiche (imprimer / PDF)</a>
+        <a class="btn sec petit" href="api/admin/fiche-xlsx/${f.id}">📊 Fiche Excel</a>
+        <button class="btn gris petit" data-supf="${f.id}">🗑️ Supprimer</button></div>
     </details>`;
   }).join('') || '<p class="vide">Aucune FMPA sur cette période.</p>';
 }
@@ -180,7 +183,7 @@ async function chargerFmpa() {
 async function chargerQr() {
   const { url } = await api('api/admin/baseurl');
   const carte = (titre, q) => `<div class="carte qr"><h3 style="margin:4px 0">${esc(titre)}</h3><img src="api/admin/qrcode.png${q}" alt="QR code ${esc(titre)}"><div class="lien">${esc(url + '/' + q)}</div></div>`;
-  $('qrs').innerHTML = carte('Saisie FMPA (toutes équipes)', '') + equipes.map((e) => carte('FMPA – ' + e.nom, '?equipe=' + e.id)).join('');
+  $('qrs').innerHTML = carte('Saisie FMPA (toutes équipes)', '') + equipes.map((e) => carte('FMPA – ' + e.nom, '?equipe=' + e.id)).join('') + carte('FMPA – Sans équipe (manœuvre)', '?equipe=libre');
 }
 
 // --- Événements ---

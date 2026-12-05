@@ -18,6 +18,8 @@
   <section id="etapeEquipe">
     <h2>Quelle équipe ?</h2>
     <div class="equipes" id="listeEquipes"></div>
+    <button class="btn sec" id="btnLibre" style="margin-top:14px">➕ Manœuvre sans équipe</button>
+    <p style="text-align:center;color:var(--gris);font-size:.85rem;margin-top:6px">Pour une manœuvre avec des agents de plusieurs équipes</p>
     <p class="vide" id="chargement">Chargement…</p>
   </section>
 
@@ -37,16 +39,22 @@
       <button class="btn sec petit" id="addFormateur" type="button" style="margin-top:4px">+ Ajouter un formateur</button>
     </div>
 
-    <h2>Agents de l'équipe</h2>
-    <div class="actions-rapides">
+    <h2 id="titreMembres">Agents de l'équipe</h2>
+    <div class="actions-rapides" id="actionsRapides">
       <button class="btn sec petit" id="toutPresent">✅ Tous présents</button>
       <button class="btn gris petit" id="reinit">Réinitialiser</button>
     </div>
     <div id="listeAgents"></div>
 
-    <h2>Personnes d'une autre équipe</h2>
+    <h2 id="titreRenfort">Personnes d'une autre équipe</h2>
     <div class="carte">
-      <label for="selRenfort">Ajouter un agent venu en renfort</label>
+      <div id="blocEquipeEntiere" class="cache" style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px dashed var(--bord)">
+        <label for="selEquipeEntiere" style="margin-top:0">Ajouter toute une équipe d'un coup</label>
+        <select id="selEquipeEntiere"></select>
+        <div style="height:10px"></div>
+        <button class="btn gris" id="ajoutEquipe" type="button">+ Ajouter l'équipe</button>
+      </div>
+      <label for="selRenfort" id="labelRenfort">Ajouter un agent venu en renfort</label>
       <select id="selRenfort"></select>
       <div style="height:10px"></div>
       <button class="btn sec" id="ajouterRenfort">+ Ajouter</button>
@@ -89,6 +97,7 @@ const SERVICES = [
 ];
 const CHAMPS = ['date', 'theme', 'heureDebut', 'heureFin'];
 const AUTRE = '__autre__';
+const LIBRE = 'libre'; // manœuvre sans équipe
 let formateurs = [{ sel: '', autre: '' }]; // 1 formateur par défaut, on peut en ajouter
 let optsFormateurs = '';
 const nomFormateurs = () => formateurs.map((f) => (f.sel === AUTRE ? f.autre.trim() : f.sel)).filter(Boolean);
@@ -150,12 +159,14 @@ async function init() {
   $('listeEquipes').innerHTML = equipes.map((e) => `<button data-id="${e.id}">${esc(e.nom)}</button>`).join('')
     || '<p class="vide">Aucune équipe configurée.</p>';
   $('listeEquipes').onclick = (ev) => { const b = ev.target.closest('button'); if (b) choisir(b.dataset.id); };
+  $('selEquipeEntiere').innerHTML = '<option value="">— Choisir une équipe —</option>' + equipes.map((e) => `<option value="${e.id}">${esc(e.nom)}</option>`).join('');
+  $('btnLibre').onclick = () => choisir(LIBRE);
   const pre = new URLSearchParams(location.search).get('equipe');
-  if (pre && equipes.some((e) => e.id === pre)) choisir(pre);
+  if (pre === LIBRE || (pre && equipes.some((e) => e.id === pre))) choisir(pre);
 }
 
 function choisir(id) {
-  equipe = equipes.find((e) => e.id === id);
+  equipe = id === LIBRE ? { id: LIBRE, nom: 'Sans équipe (manœuvre)' } : equipes.find((e) => e.id === id);
   saisie = {};
   $('date').valueAsDate = new Date();
   ['theme', 'heureDebut', 'heureFin'].forEach((k) => ($(k).value = ''));
@@ -177,6 +188,11 @@ function choisir(id) {
   $('barre').classList.remove('cache');
   $('btnChanger').classList.remove('cache');
   $('sousTitre').textContent = equipe.nom;
+  const libre = id === LIBRE;
+  $('titreMembres').classList.toggle('cache', libre);
+  $('blocEquipeEntiere').classList.toggle('cache', !libre);
+  $('titreRenfort').textContent = libre ? 'Agents de la manœuvre' : "Personnes d'une autre équipe";
+  $('labelRenfort').textContent = libre ? 'Ajouter un agent' : 'Ajouter un agent venu en renfort';
   rendreFormateurs();
   rendre();
   window.scrollTo(0, 0);
@@ -210,7 +226,8 @@ function carteAgent(a, renfort) {
 function rendre() {
   const membres = agents.filter((a) => saisie[a.id] && !saisie[a.id].renfort);
   const renforts = agents.filter((a) => saisie[a.id] && saisie[a.id].renfort);
-  $('listeAgents').innerHTML = membres.map((a) => carteAgent(a, false)).join('') || '<p class="vide">Aucun agent dans cette équipe.</p>';
+  $('listeAgents').innerHTML = membres.map((a) => carteAgent(a, false)).join('') || (equipe.id === LIBRE ? '' : '<p class="vide">Aucun agent dans cette équipe.</p>');
+  $('actionsRapides').classList.toggle('cache', !Object.keys(saisie).length);
   $('listeRenforts').innerHTML = renforts.map((a) => carteAgent(a, true)).join('');
 
   // menu déroulant : agents des autres équipes, groupés par équipe
@@ -277,6 +294,13 @@ document.addEventListener('input', (ev) => {
   } else if (CHAMPS.includes(t.id)) sauverBrouillon();
 });
 
+$('ajoutEquipe').onclick = () => {
+  const id = $('selEquipeEntiere').value;
+  if (!id) return;
+  agents.filter((a) => a.equipeId === id && !saisie[a.id]).forEach((a) => (saisie[a.id] = nouveau(true)));
+  $('selEquipeEntiere').value = '';
+  rendre(); sauverBrouillon();
+};
 $('ajouterRenfort').onclick = () => {
   const id = $('selRenfort').value;
   if (!id) return;
@@ -323,7 +347,7 @@ $('valider').onclick = async () => {
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return secoue(el);
   }
-  if (!Object.keys(saisie).length) return;
+  if (!Object.keys(saisie).length) return alerte('Ajoutez au moins un agent.');
   // heures d'intervention : lignes vides ignorées, lignes incomplètes refusées
   const lignes = [];
   for (const [agentId, v] of Object.entries(saisie)) {

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche FMPA</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  body { background: #fff; padding: 0; font-size: 13px; }
+  main { max-width: 1100px; padding: 12px; }
+  h1 { text-align: center; color: var(--rouge); font-size: 1.5rem; margin: 6px 0 14px; }
+  .infos { width: 100%; margin-bottom: 14px; }
+  .infos td { border: 1px solid #999; padding: 6px 8px; font-size: 13px; }
+  .infos td:first-child { background: #f2f2f2; font-weight: 700; width: 170px; }
+  table.liste { width: 100%; border-collapse: collapse; }
+  table.liste th { background: var(--rouge); color: #fff; border: 1px solid #999; padding: 6px 4px; font-size: 12px; text-align: center; }
+  table.liste td { border: 1px solid #999; padding: 6px 5px; vertical-align: middle; height: 30px; font-size: 12px; }
+  table.liste tr { break-inside: avoid; }
+  .p-present { background: #c6efce; } .p-absent { background: #ffc7ce; } .p-autre { background: #d9e1f2; } .svc { background: #ffeb9c; }
+  .total { margin: 12px 0; font-weight: 700; }
+  .signs { display: flex; gap: 40px; margin-top: 14px; }
+  .signs div { flex: 1; border: 1px solid #999; height: 90px; padding: 6px; font-weight: 700; font-size: 13px; }
+  .barre-fiche { display: flex; gap: 10px; margin-bottom: 10px; }
+  .barre-fiche .btn { width: auto; padding: 12px 18px; }
+  @media print { .barre-fiche { display: none !important; } main { padding: 0; } th, td, .infos td { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="barre-fiche">
+    <button class="btn" onclick="print()">🖨️ Imprimer / Enregistrer en PDF</button>
+    <a class="btn gris" href="admin.html">← Retour</a>
+  </div>
+  <div id="fiche"><p class="vide">Chargement…</p></div>
+</main>
+<script>
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const frDate = (d) => d.split('-').reverse().join('/');
+const dureeMin = (d, f) => { const m = (h) => +h.slice(0, 2) * 60 + +h.slice(3); let x = m(f) - m(d); if (x < 0) x += 1440; return x; };
+const fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`);
+const STAT = { present: 'Présent', absent: 'Absent', autre: 'Autre' };
+const SERV = { garde: 'Garde', astreinte: 'Astreinte', autre: 'Autre' };
+
+(async () => {
+  const el = document.getElementById('fiche');
+  const id = new URLSearchParams(location.search).get('id');
+  try {
+    const r = await fetch('api/admin/fmpa?id=' + encodeURIComponent(id));
+    if (r.status === 401) return (el.innerHTML = '<p class="erreur">Session expirée. <a href="admin.html">Connectez-vous</a> puis rouvrez la fiche.</p>');
+    const [f] = await r.json();
+    if (!f) return (el.innerHTML = '<p class="erreur">FMPA introuvable.</p>');
+    document.title = `Fiche FMPA – ${f.theme} – ${frDate(f.date)}`;
+    const horaire = f.heureDebut && f.heureFin ? `${esc(f.heureDebut)} → ${esc(f.heureFin)} (durée ${fmt(dureeMin(f.heureDebut, f.heureFin))})` : esc(f.duree || '');
+    const lignes = f.lignes.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.prenom.localeCompare(b.prenom, 'fr'));
+    const n = (s) => lignes.filter((l) => l.statut === s).length;
+    el.innerHTML = `<h1>FICHE DE FORMATION – FMPA</h1>
+      <table class="infos">
+        <tr><td>Nom de la FMPA</td><td>${esc(f.theme)}</td></tr>
+        <tr><td>Date</td><td>${frDate(f.date)}</td></tr>
+        <tr><td>Équipe</td><td>${esc(f.equipe)}</td></tr>
+        <tr><td>Horaires</td><td>${horaire || '—'}</td></tr>
+        <tr><td>Formateur(s)</td><td>${f.formateurs.map(esc).join(' &nbsp;;&nbsp; ') || '—'}</td></tr>
+      </table>
+      <div style="overflow-x:auto"><table class="liste">
+        <thead><tr><th style="width:30px">N°</th><th>Grade</th><th>Nom</th><th>Prénom</th><th>Équipe d'origine</th><th>Statut</th><th>Service</th><th>Interventions</th><th>Observations</th><th style="width:130px">Émargement</th></tr></thead>
+        <tbody>${lignes.map((l, i) => `<tr>
+          <td style="text-align:center">${i + 1}</td><td>${esc(l.grade)}</td><td><b>${esc(l.nom)}</b></td><td>${esc(l.prenom)}</td><td>${esc(l.equipeOrigine)}</td>
+          <td class="p-${l.statut}" style="text-align:center">${STAT[l.statut]}</td>
+          <td class="${l.service ? 'svc' : ''}" style="text-align:center">${l.service ? SERV[l.service] + (l.precision ? ' : ' + esc(l.precision) : '') : ''}</td>
+          <td>${l.interventions.map((x) => esc(x.debut) + ' → ' + esc(x.fin)).join('<br>')}</td>
+          <td>${[l.renfort ? 'Renfort' : '', esc(l.commentaire)].filter(Boolean).join(' – ')}</td><td></td></tr>`).join('')}</tbody>
+      </table></div>
+      <div class="total">Effectif : ${lignes.length} &nbsp;•&nbsp; Présents : ${n('present')} &nbsp;•&nbsp; Absents : ${n('absent')} &nbsp;•&nbsp; Autre : ${n('autre')}</div>
+      <div class="signs"><div>Signature du (des) formateur(s) :</div><div>Visa du chef de centre :</div></div>`;
+  } catch {
+    el.innerHTML = '<p class="erreur">Impossible de charger la fiche.</p>';
+  }
+})();
+</script>
+</body>
+</html>
