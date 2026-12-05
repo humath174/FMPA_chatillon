@@ -63,14 +63,9 @@
       <h2>Agents</h2>
       <div class="carte">
         <div class="ligne2">
-          <div><label>Grade</label><input id="agGrade" placeholder="Sapeur, Caporal…" list="grades"></div>
+          <div><label for="agGrade">Grade</label><select id="agGrade"><option value="">— Grade —</option><option>SAP2</option><option>SAP1</option><option>CPL</option><option>CCH</option><option>SGT</option><option>SCH</option><option>ADJ</option><option>ADC</option><option>LTN</option><option>CNE</option><option>MSP</option><option>INFP</option></select></div>
           <div><label>Équipe</label><select id="agEq"></select></div>
         </div>
-        <datalist id="grades">
-          <option>Sapeur</option><option>Caporal</option><option>Caporal-chef</option><option>Sergent</option><option>Sergent-chef</option>
-          <option>Adjudant</option><option>Adjudant-chef</option><option>Lieutenant</option><option>Capitaine</option><option>Commandant</option>
-          <option>Infirmier</option><option>Médecin</option>
-        </datalist>
         <div class="ligne2">
           <div><label>Nom</label><input id="agNom"></div>
           <div><label>Prénom</label><input id="agPrenom"></div>
@@ -79,7 +74,11 @@
         <button class="btn" id="ajoutAg">Enregistrer l'agent</button>
         <button class="btn gris cache" id="annulAg" style="margin-top:8px">Annuler la modification</button>
       </div>
-      <div class="carte"><table id="tabAgents"></table></div>
+      <div class="carte">
+        <input type="search" id="rechAgent" placeholder="🔍 Rechercher un agent (nom, prénom, grade, équipe)" autocomplete="off">
+        <p id="nbAgents" style="color:var(--gris);font-size:.85rem;margin:8px 2px"></p>
+        <table id="tabAgents"></table>
+      </div>
 
       <h2>Import rapide</h2>
       <div class="carte">
@@ -145,10 +144,24 @@ async function chargerRef() {
     <td style="text-align:right;white-space:nowrap"><button class="btn gris petit" data-renom="${e.id}">✏️</button> <button class="btn gris petit" data-supeq="${e.id}">🗑️</button></td></tr>`).join('');
   $('tabAgents').innerHTML = '<tr><th>Agent</th><th>Équipe</th><th></th></tr>' + agents
     .slice().sort((a, b) => a.equipe.localeCompare(b.equipe, 'fr', { numeric: true }) || a.nom.localeCompare(b.nom, 'fr'))
-    .map((a) => `<tr><td><b>${esc(a.nom)}</b> ${esc(a.prenom)}<br><small style="color:var(--gris)">${esc(a.grade)}</small></td><td>${esc(a.equipe)}</td>
+    .map((a) => `<tr data-q="${esc(norm([a.nom, a.prenom, a.grade, a.equipe].join(' ')))}"><td><b>${esc(a.nom)}</b> ${esc(a.prenom)}<br><small style="color:var(--gris)">${esc(a.grade)}</small></td><td>${esc(a.equipe)}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn gris petit" data-edag="${a.id}">✏️</button> <button class="btn gris petit" data-supag="${a.id}">🗑️</button></td></tr>`).join('');
+  filtrerAgents();
   chargerQr();
 }
+
+const norm = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function filtrerAgents() {
+  const mots = norm($('rechAgent').value).split(/\s+/).filter(Boolean);
+  let vus = 0;
+  document.querySelectorAll('#tabAgents tr[data-q]').forEach((tr) => {
+    const ok = mots.every((m) => tr.dataset.q.includes(m));
+    tr.style.display = ok ? '' : 'none';
+    if (ok) vus++;
+  });
+  $('nbAgents').textContent = mots.length ? `${vus} agent(s) trouvé(s) sur ${agents.length}` : `${agents.length} agent(s)`;
+}
+$('rechAgent').oninput = filtrerAgents;
 
 function filtres() {
   return new URLSearchParams({ from: $('du').value, to: $('au').value, equipe: $('filtreEq').value }).toString();
@@ -250,6 +263,7 @@ document.addEventListener('click', async (e) => {
   if (d.edag) {
     const a = agents.find((x) => x.id === d.edag);
     editAgent = a.id;
+    if (a.grade && ![...$('agGrade').options].some((o) => o.value === a.grade)) $('agGrade').add(new Option(a.grade, a.grade));
     $('agGrade').value = a.grade; $('agNom').value = a.nom; $('agPrenom').value = a.prenom; $('agEq').value = a.equipeId;
     $('ajoutAg').textContent = 'Enregistrer la modification';
     $('annulAg').classList.remove('cache');
