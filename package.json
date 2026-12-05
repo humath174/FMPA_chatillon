@@ -1,0 +1,23 @@
+{
+  "name": "fmpa-caserne",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "serverless-http": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "Saisie des FMPA - caserne de sapeurs-pompiers (Netlify + Supabase)"
+}

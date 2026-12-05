@@ -1,0 +1,65 @@
+# Application FMPA – Caserne (Netlify + Supabase)
+
+Saisie des FMPA sur téléphone via QR code, plus un espace chef de centre avec export Excel.
+
+- **Agents** : scan du QR code → choix de l'équipe → pour chaque agent : ✅ Présent / ❌ Absent / 🚒 Garde-Astreinte / 📝 Autre.
+  Les renforts d'autres équipes s'ajoutent avec le menu déroulant.
+- **Chef de centre** : `https://VOTRE-SITE.netlify.app/admin.html` + mot de passe → séances, export Excel, gestion du personnel, QR codes à imprimer.
+
+---
+
+## 1. Créer la base Supabase (5 min)
+1. Créez un compte sur https://supabase.com, puis **New project**.
+   - Choisissez un **mot de passe de base de données** et notez-le.
+   - Région : **Paris (eu-west-3)**.
+2. Une fois le projet prêt, cliquez sur **Connect** (en haut de la page).
+3. Choisissez **Transaction pooler** et copiez l'adresse (URI). Elle ressemble à :
+   `postgresql://postgres.abcd1234:[YOUR-PASSWORD]@aws-0-eu-west-3.pooler.supabase.com:6543/postgres`
+4. Remplacez `[YOUR-PASSWORD]` par votre mot de passe de base de données.
+   ⚠️ S'il contient des caractères spéciaux (`@ # / ? %`…), choisissez plutôt un mot de passe avec seulement des lettres et des chiffres.
+
+Pas besoin de créer les tables : l'application les crée toute seule au premier lancement
+(avec 4 équipes « Équipe 1 » à « Équipe 4 », que vous pourrez renommer).
+
+## 2. Mettre le code sur GitHub
+1. Créez un compte sur https://github.com, puis un **nouveau dépôt privé** (ex. `fmpa`).
+2. **Add file → Upload files** : glissez tout le contenu de ce dossier
+   (sauf `node_modules` s'il existe), puis **Commit changes**.
+
+## 3. Déployer sur Netlify
+1. Sur https://app.netlify.com : **Add new site → Import an existing project → GitHub** → choisissez le dépôt `fmpa`.
+2. Ne touchez pas aux réglages de build (ils sont dans `netlify.toml`), puis cliquez sur **Deploy**.
+3. Allez dans **Site configuration → Environment variables → Add a variable** et ajoutez :
+   | Clé | Valeur |
+   |---|---|
+   | `DATABASE_URL` | l'adresse Supabase de l'étape 1 |
+   | `ADMIN_PASSWORD` | le mot de passe du chef de centre |
+4. **Deploys → Trigger deploy → Deploy site** pour prendre en compte les variables.
+5. Ouvrez `https://VOTRE-SITE.netlify.app/admin.html` et connectez-vous.
+   Onglet **Personnel** pour saisir ou importer les agents, puis onglet **QR codes** → Imprimer.
+
+> Option : dans Netlify, **Domain management** permet de choisir une adresse plus parlante
+> (ex. `fmpa-caserne-xxx.netlify.app`). Faites-le **avant** d'imprimer les QR codes.
+
+## Variables
+| Variable | Rôle |
+|---|---|
+| `DATABASE_URL` | Connexion à la base Supabase (obligatoire) |
+| `ADMIN_PASSWORD` | Mot de passe chef de centre (**par défaut `pompiers` : à changer**) |
+| `PUBLIC_URL` | (facultatif) Adresse à mettre dans les QR codes si vous utilisez votre propre domaine |
+
+Changer `ADMIN_PASSWORD` déconnecte automatiquement toutes les sessions ouvertes.
+
+## Données et sauvegarde
+Les données sont dans Supabase (**Table Editor** : tables `equipes`, `agents`, `fmpa`).
+L'accès par l'API publique de Supabase est bloqué (RLS activé) : seule l'application peut lire les données.
+Pensez à faire un export Excel complet de temps en temps (filtre « Du » vide).
+⚠️ Sur l'offre gratuite, Supabase met en pause un projet inutilisé pendant 7 jours : il suffit de le relancer
+depuis le tableau de bord Supabase (les données sont conservées).
+
+## Tester sur un ordinateur (facultatif)
+```bash
+npm install
+DATABASE_URL="postgresql://..." ADMIN_PASSWORD="test" npm start
+```
+puis http://localhost:3000
