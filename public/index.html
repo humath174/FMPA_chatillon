@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c0392b">
+<title>Saisie FMPA</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🚒 Saisie FMPA <span class="sous" id="sousTitre">Choisissez votre équipe</span></h1>
+  <button id="btnChanger" class="cache">Équipe</button>
+</header>
+
+<main>
+  <!-- Étape 1 : choix de l'équipe -->
+  <section id="etapeEquipe">
+    <h2>Quelle équipe ?</h2>
+    <div class="equipes" id="listeEquipes"></div>
+    <p class="vide" id="chargement">Chargement…</p>
+  </section>
+
+  <!-- Étape 2 : saisie -->
+  <section id="etapeSaisie" class="cache">
+    <div class="carte">
+      <div class="ligne2">
+        <div><label for="date">Date</label><input type="date" id="date"></div>
+        <div><label for="duree">Durée</label><input id="duree" placeholder="ex : 2h" inputmode="text"></div>
+      </div>
+      <label for="theme">Thème de la manœuvre</label>
+      <input id="theme" placeholder="ex : ARI, secours routier, SUAP…" list="themes">
+      <datalist id="themes">
+        <option>ARI</option><option>Incendie – établissement de tuyaux</option><option>Secours routier</option>
+        <option>SUAP – secourisme</option><option>Échelles</option><option>Sauvetage / mise en sécurité</option>
+        <option>Risques chimiques / NRBC</option><option>Sport</option><option>Connaissance du secteur</option>
+      </datalist>
+      <label for="responsable">Responsable de la manœuvre</label>
+      <input id="responsable" placeholder="Nom du responsable">
+    </div>
+
+    <h2>Agents de l'équipe</h2>
+    <div class="actions-rapides">
+      <button class="btn sec petit" id="toutPresent">✅ Tous présents</button>
+      <button class="btn gris petit" id="reinit">Réinitialiser</button>
+    </div>
+    <div id="listeAgents"></div>
+
+    <h2>Personnes d'une autre équipe</h2>
+    <div class="carte">
+      <label for="selRenfort">Ajouter un agent venu en renfort</label>
+      <select id="selRenfort"></select>
+      <div style="height:10px"></div>
+      <button class="btn sec" id="ajouterRenfort">+ Ajouter</button>
+    </div>
+    <div id="listeRenforts"></div>
+    <div id="erreur" class="erreur cache"></div>
+  </section>
+
+  <!-- Étape 3 : confirmation -->
+  <section id="etapeOk" class="cache">
+    <div class="ok">
+      <div class="big">✅</div>
+      <h2 style="color:var(--vert)">FMPA enregistrée</h2>
+      <p id="resume"></p>
+      <button class="btn" onclick="location.reload()">Nouvelle saisie</button>
+    </div>
+  </section>
+</main>
+
+<div class="barre cache" id="barre">
+  <div class="inner">
+    <div class="compteurs" id="compteurs"></div>
+    <button class="btn" id="valider">Valider la FMPA</button>
+  </div>
+</div>
+
+<script>
+const STATUTS = [
+  { s: 'present', ico: '✅', lib: 'Présent' },
+  { s: 'absent', ico: '❌', lib: 'Absent' },
+  { s: 'garde', ico: '🚒', lib: 'Garde/Astr.' },
+  { s: 'autre', ico: '📝', lib: 'Autre' },
+];
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let equipes = [], agents = [], equipe = null;
+// saisie : agentId -> { statut, commentaire, renfort }
+let saisie = {};
+
+const brouillonKey = () => `fmpa-brouillon-${equipe.id}`;
+function sauverBrouillon() {
+  if (!equipe) return;
+  localStorage.setItem(brouillonKey(), JSON.stringify({
+    saisie, date: $('date').value, theme: $('theme').value, duree: $('duree').value, responsable: $('responsable').value,
+  }));
+}
+
+async function init() {
+  [equipes, agents] = await Promise.all([fetch('api/equipes').then((r) => r.json()), fetch('api/agents').then((r) => r.json())]);
+  $('chargement').remove();
+  $('listeEquipes').innerHTML = equipes.map((e) => `<button data-id="${e.id}">${esc(e.nom)}</button>`).join('')
+    || '<p class="vide">Aucune équipe configurée.</p>';
+  $('listeEquipes').onclick = (ev) => { const b = ev.target.closest('button'); if (b) choisir(b.dataset.id); };
+  const pre = new URLSearchParams(location.search).get('equipe');
+  if (pre && equipes.some((e) => e.id === pre)) choisir(pre);
+}
+
+function choisir(id) {
+  equipe = equipes.find((e) => e.id === id);
+  saisie = {};
+  $('date').valueAsDate = new Date();
+  ['theme', 'duree', 'responsable'].forEach((k) => ($(k).value = ''));
+  agents.filter((a) => a.equipeId === id).forEach((a) => (saisie[a.id] = { statut: null, commentaire: '', renfort: false }));
+  const b = JSON.parse(localStorage.getItem(brouillonKey()) || 'null');
+  if (b) {
+    for (const [k, v] of Object.entries(b.saisie || {})) if (agents.some((a) => a.id === k)) saisie[k] = v;
+    ['date', 'theme', 'duree', 'responsable'].forEach((k) => b[k] && ($(k).value = b[k]));
+  }
+  $('etapeEquipe').classList.add('cache');
+  $('etapeSaisie').classList.remove('cache');
+  $('barre').classList.remove('cache');
+  $('btnChanger').classList.remove('cache');
+  $('sousTitre').textContent = equipe.nom;
+  rendre();
+  window.scrollTo(0, 0);
+}
+
+function carteAgent(a, renfort) {
+  const v = saisie[a.id];
+  return `<div class="agent ${v.statut ? 's-' + v.statut : ''}" data-id="${a.id}">
+    <div class="nom"><span>${esc(a.nom)} ${esc(a.prenom)} <small>${esc(a.grade)}</small></span>
+      ${renfort ? `<span><span class="tag">${esc(a.equipe)}</span><button class="retirer" data-act="retirer" aria-label="Retirer">✕</button></span>` : ''}</div>
+    <div class="statuts">${STATUTS.map((s) => `<button data-s="${s.s}" class="${v.statut === s.s ? 'on' : ''}"><span class="ico">${s.ico}</span>${s.lib}</button>`).join('')}</div>
+    ${v.statut === 'autre' || v.statut === 'absent' ? `<input class="motif" placeholder="${v.statut === 'autre' ? 'Préciser (congé, formation, arrêt…)' : 'Motif (facultatif)'}" value="${esc(v.commentaire)}">` : ''}
+  </div>`;
+}
+
+function rendre() {
+  const membres = agents.filter((a) => saisie[a.id] && !saisie[a.id].renfort);
+  const renforts = agents.filter((a) => saisie[a.id] && saisie[a.id].renfort);
+  $('listeAgents').innerHTML = membres.map((a) => carteAgent(a, false)).join('') || '<p class="vide">Aucun agent dans cette équipe.</p>';
+  $('listeRenforts').innerHTML = renforts.map((a) => carteAgent(a, true)).join('');
+
+  // menu déroulant : agents des autres équipes, groupés par équipe
+  const dispo = agents.filter((a) => a.equipeId !== equipe.id && !saisie[a.id]);
+  const groupes = {};
+  dispo.forEach((a) => (groupes[a.equipe] ||= []).push(a));
+  $('selRenfort').innerHTML = '<option value="">— Choisir un agent —</option>' +
+    Object.keys(groupes).sort((x, y) => x.localeCompare(y, 'fr', { numeric: true }))
+      .map((g) => `<optgroup label="${esc(g)}">${groupes[g].map((a) => `<option value="${a.id}">${esc(a.nom)} ${esc(a.prenom)} – ${esc(a.grade)}</option>`).join('')}</optgroup>`).join('');
+  compter();
+}
+
+function compter() {
+  const v = Object.values(saisie);
+  const n = (s) => v.filter((x) => x.statut === s).length;
+  const reste = v.filter((x) => !x.statut).length;
+  $('compteurs').innerHTML = `<span>✅ <b>${n('present')}</b></span><span>❌ <b>${n('absent')}</b></span><span>🚒 <b>${n('garde')}</b></span><span>📝 <b>${n('autre')}</b></span>` +
+    (reste ? `<span style="color:var(--rouge)">À remplir : <b style="color:var(--rouge)">${reste}</b></span>` : '');
+  $('valider').textContent = reste ? `Valider (${reste} restant${reste > 1 ? 's' : ''})` : 'Valider la FMPA';
+}
+
+document.addEventListener('click', (ev) => {
+  const carte = ev.target.closest('.agent');
+  if (!carte) return;
+  const id = carte.dataset.id;
+  const bs = ev.target.closest('.statuts button');
+  if (bs) {
+    saisie[id].statut = bs.dataset.s;
+    if (!['autre', 'absent'].includes(bs.dataset.s)) saisie[id].commentaire = '';
+    rendre(); sauverBrouillon();
+    if (bs.dataset.s === 'autre') document.querySelector(`.agent[data-id="${id}"] .motif`)?.focus();
+  }
+  if (ev.target.closest('[data-act="retirer"]')) { delete saisie[id]; rendre(); sauverBrouillon(); }
+});
+document.addEventListener('input', (ev) => {
+  if (ev.target.classList.contains('motif')) { saisie[ev.target.closest('.agent').dataset.id].commentaire = ev.target.value; sauverBrouillon(); }
+  else if (['date', 'theme', 'duree', 'responsable'].includes(ev.target.id)) sauverBrouillon();
+});
+
+$('ajouterRenfort').onclick = () => {
+  const id = $('selRenfort').value;
+  if (!id) return;
+  saisie[id] = { statut: 'present', commentaire: '', renfort: true };
+  rendre(); sauverBrouillon();
+};
+$('selRenfort').onchange = () => $('ajouterRenfort').click();
+$('toutPresent').onclick = () => {
+  Object.values(saisie).forEach((v) => { if (!v.statut) v.statut = 'present'; });
+  rendre(); sauverBrouillon();
+};
+$('reinit').onclick = () => {
+  if (!confirm('Effacer toute la saisie en cours ?')) return;
+  localStorage.removeItem(brouillonKey());
+  choisir(equipe.id);
+};
+$('btnChanger').onclick = () => {
+  if (!confirm('Changer d\'équipe ? (la saisie en cours est gardée en brouillon)')) return;
+  location.href = location.pathname;
+};
+
+$('valider').onclick = async () => {
+  const err = $('erreur');
+  err.classList.add('cache');
+  const manquants = Object.entries(saisie).filter(([, v]) => !v.statut);
+  if (manquants.length) {
+    const el = document.querySelector(`.agent[data-id="${manquants[0][0]}"]`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 300, iterations: 2 });
+    return;
+  }
+  if (!Object.keys(saisie).length) return;
+  $('valider').disabled = true;
+  try {
+    const r = await fetch('api/fmpa', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        equipeId: equipe.id, date: $('date').value, theme: $('theme').value, duree: $('duree').value, responsable: $('responsable').value,
+        lignes: Object.entries(saisie).map(([agentId, v]) => ({ agentId, statut: v.statut, commentaire: v.commentaire })),
+      }),
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Erreur');
+    localStorage.removeItem(brouillonKey());
+    const v = Object.values(saisie);
+    $('resume').textContent = `${equipe.nom} – ${$('date').value.split('-').reverse().join('/')} : ${v.filter((x) => x.statut === 'present').length} présent(s) sur ${v.length}.`;
+    ['etapeSaisie', 'barre', 'btnChanger'].forEach((k) => $(k).classList.add('cache'));
+    $('etapeOk').classList.remove('cache');
+    window.scrollTo(0, 0);
+  } catch (e) {
+    err.textContent = 'Envoi impossible : ' + e.message + '. Votre saisie est conservée, réessayez.';
+    err.classList.remove('cache');
+    err.scrollIntoView({ behavior: 'smooth' });
+  } finally {
+    $('valider').disabled = false;
+  }
+};
+
+init().catch(() => ($('chargement').textContent = 'Impossible de charger les données. Vérifiez la connexion.'));
+</script>
+</body>
+</html>
