@@ -206,6 +206,8 @@ async function chargerFmpa() {
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">
         <a class="btn petit" href="fiche.html?id=${f.id}" target="_blank">🖨️ Fiche PDF (modèle papier)</a>
         <a class="btn sec petit" href="api/admin/fiche-xlsx/${f.id}">📊 Fiche Excel</a>
+        <a class="btn sec petit" href="api/admin/fiche-pdf/${f.id}">📄 PDF</a>
+        <button class="btn sec petit" data-mail="${f.id}">📧 Renvoyer par mail</button>
         <button class="btn gris petit" data-supf="${f.id}">🗑️ Supprimer</button></div>
     </details>`;
   }).join('') || '<p class="vide">Aucune FMPA sur cette période.</p>';
@@ -271,6 +273,10 @@ $('btnImport').onclick = async () => {
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
+  if (d.mail && confirm('Envoyer la fiche PDF de cette FMPA par mail ?')) {
+    t.disabled = true;
+    try { const j = await api('api/admin/fmpa/' + d.mail + '/mail', { method: 'POST' }); alert('Fiche envoyée à ' + j.to); } finally { t.disabled = false; }
+  }
   if (d.supf && confirm('Supprimer définitivement cette séance FMPA ?')) { await api('api/admin/fmpa/' + d.supf, { method: 'DELETE' }); chargerFmpa(); }
   if (d.supeq && confirm('Supprimer cette équipe ?')) { await api('api/admin/equipes/' + d.supeq, { method: 'DELETE' }); chargerRef(); }
   if (d.renom) {
