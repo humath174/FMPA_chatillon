@@ -110,6 +110,11 @@
 </main>
 
 <script>
+const ORDRE_GRADES = ['CNE', 'LTN', 'ADC', 'ADJ', 'SCH', 'SGT', 'CCH', 'CPL', 'SAP1', 'SAP2', 'MSP', 'INFP'];
+const ALIAS_GRADES = { CAPITAINE: 'CNE', LIEUTENANT: 'LTN', LT: 'LTN', ADJUDANTCHEF: 'ADC', ADJUDANT: 'ADJ', SERGENTCHEF: 'SCH', SERGENT: 'SGT',
+  CAPORALCHEF: 'CCH', CAPORAL: 'CPL', SAPEUR1: 'SAP1', SAPEUR2: 'SAP2', SAPEUR: 'SAP2', SAP: 'SAP2', '1CL': 'SAP1', '2CL': 'SAP2' };
+const rangGrade = (g) => { const k = String(g || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const i = ORDRE_GRADES.indexOf(ALIAS_GRADES[k] || k); return i < 0 ? ORDRE_GRADES.length : i; };
+const triGrade = (a, b) => rangGrade(a.grade) - rangGrade(b.grade) || a.nom.localeCompare(b.nom, 'fr') || a.prenom.localeCompare(b.prenom, 'fr');
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const frDate = (d) => d.split('-').reverse().join('/');
@@ -150,7 +155,7 @@ async function chargerRef() {
   $('tabEquipes').innerHTML = equipes.map((e) => `<tr><td>${esc(e.nom)}</td><td>${agents.filter((a) => a.equipeId === e.id).length} agent(s)</td>
     <td style="text-align:right;white-space:nowrap"><button class="btn gris petit" data-renom="${e.id}">✏️</button> <button class="btn gris petit" data-supeq="${e.id}">🗑️</button></td></tr>`).join('');
   $('tabAgents').innerHTML = '<tr><th>Agent</th><th>Équipe</th><th></th></tr>' + agents
-    .slice().sort((a, b) => a.equipe.localeCompare(b.equipe, 'fr', { numeric: true }) || a.nom.localeCompare(b.nom, 'fr'))
+    .slice().sort((a, b) => a.equipe.localeCompare(b.equipe, 'fr', { numeric: true }) || triGrade(a, b))
     .map((a) => `<tr data-q="${esc(norm([a.nom, a.prenom, a.grade, a.equipe].join(' ')))}"><td><b>${esc(a.nom)}</b> ${esc(a.prenom)}<br><small style="color:var(--gris)">${esc(a.grade)}</small></td><td>${esc(a.equipe)}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn gris petit" data-edag="${a.id}">✏️</button> <button class="btn gris petit" data-supag="${a.id}">🗑️</button></td></tr>`).join('');
   filtrerAgents();
@@ -193,7 +198,7 @@ async function chargerFmpa() {
       <div class="meta"><b>${esc(f.theme)}</b>${horaire ? ' · ' + horaire : ''}${forms ? '<br>Formateur(s) : ' + forms : ''}</div>
       <div style="margin-top:6px"><span class="pastille p-present">${n('present')} présent(s)</span> <span class="pastille p-absent">${n('absent')} absent(s)</span>
         <span class="pastille p-autre">${n('autre')} autre</span>${services ? ` <span class="pastille p-garde">${services}</span>` : ''}</div></summary>
-      <table style="margin-top:10px">${f.lignes.map((l) => `<tr><td>${esc(l.nom)} ${esc(l.prenom)}<br><small style="color:var(--gris)">${esc(l.grade)}${l.renfort ? ' · renfort ' + esc(l.equipeOrigine) : ''}</small></td>
+      <table style="margin-top:10px">${f.lignes.slice().sort(triGrade).map((l) => `<tr><td>${esc(l.nom)} ${esc(l.prenom)}<br><small style="color:var(--gris)">${esc(l.grade)}${l.renfort ? ' · renfort ' + esc(l.equipeOrigine) : ''}</small></td>
         <td><span class="pastille p-${l.statut}">${LIB[l.statut]}</span>${l.service ? ` <span class="pastille p-garde">${SERV[l.service]}${l.precision ? ' : ' + esc(l.precision) : ''}</span>` : ''}
         ${l.interventions.length ? `<br><small>🚨 ${l.interventions.map((i) => esc(i.debut) + ' → ' + esc(i.fin)).join(' ; ')}</small>` : ''}
         ${l.commentaire ? `<br><small>${esc(l.commentaire)}</small>` : ''}</td></tr>`).join('')}</table>
