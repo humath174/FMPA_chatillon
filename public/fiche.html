@@ -4,43 +4,104 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fiche FMPA</title>
-<link rel="stylesheet" href="style.css">
 <style>
-  @page { size: A4 landscape; margin: 10mm; }
-  body { background: #fff; padding: 0; font-size: 13px; }
-  main { max-width: 1100px; padding: 12px; }
-  h1 { text-align: center; color: var(--rouge); font-size: 1.5rem; margin: 6px 0 14px; }
-  .infos { width: 100%; margin-bottom: 14px; }
-  .infos td { border: 1px solid #999; padding: 6px 8px; font-size: 13px; }
-  .infos td:first-child { background: #f2f2f2; font-weight: 700; width: 170px; }
-  table.liste { width: 100%; border-collapse: collapse; }
-  table.liste th { background: var(--rouge); color: #fff; border: 1px solid #999; padding: 6px 4px; font-size: 12px; text-align: center; }
-  table.liste td { border: 1px solid #999; padding: 6px 5px; vertical-align: middle; height: 30px; font-size: 12px; }
-  table.liste tr { break-inside: avoid; }
-  .p-present { background: #c6efce; } .p-absent { background: #ffc7ce; } .p-autre { background: #d9e1f2; } .svc { background: #ffeb9c; }
-  .total { margin: 12px 0; font-weight: 700; }
-  .signs { display: flex; gap: 40px; margin-top: 14px; }
-  .signs div { flex: 1; border: 1px solid #999; height: 90px; padding: 6px; font-weight: 700; font-size: 13px; }
-  .barre-fiche { display: flex; gap: 10px; margin-bottom: 10px; }
-  .barre-fiche .btn { width: auto; padding: 12px 18px; }
-  @media print { .barre-fiche { display: none !important; } main { padding: 0; } th, td, .infos td { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  /* Reproduction de la fiche papier FMPA (A4 portrait) */
+  @page { size: A4 portrait; margin: 8mm 9mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: #e9eaee; font-family: "Times New Roman", Times, serif; color: #000; font-size: 12px; }
+  .barre { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px; background: #fff; border-bottom: 1px solid #ccc; font-family: system-ui, sans-serif; }
+  .barre button, .barre a { font: 600 14px system-ui, sans-serif; padding: 10px 16px; border-radius: 10px; border: 0; cursor: pointer; text-decoration: none; }
+  .barre button { background: #c0392b; color: #fff; }
+  .barre a { background: #eef0f3; color: #1d2330; }
+  .barre small { color: #6b7280; }
+  .page { width: 192mm; min-height: 281mm; margin: 14px auto; background: #fff; padding: 4mm 3mm; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  [contenteditable]:hover { background: #fffbe0; }
+  [contenteditable]:focus { outline: 1px dashed #c0392b; background: #fffbe0; }
+
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  td, th { border: 1px solid #000; padding: 2px 4px; vertical-align: middle; font-weight: normal; }
+  th { font-weight: 700; text-align: center; font-size: 11.5px; }
+  .sans-bord td { border: 0; }
+
+  .bandeau { border: 1px solid #000; height: 9mm; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; letter-spacing: .5px;
+    background: repeating-linear-gradient(45deg, #e4e4e4 0 2px, #f4f4f4 2px 5px); margin-bottom: 3mm; }
+  .entete td { border-left: 0; border-right: 0; font-size: 14px; height: 7mm; }
+  .entete u, .theme u { font-weight: 700; }
+  .lbl { font-weight: 700; text-decoration: underline; }
+  .val { font-size: 13.5px; }
+  .theme { border-top: 1px solid #000; border-bottom: 1px solid #000; min-height: 14mm; padding: 2px 0; font-size: 14px; margin-bottom: 3mm; }
+  .note1 { text-align: right; font-size: 11.5px; margin-bottom: 1px; }
+  .note1 sup, th sup { font-size: 8px; }
+
+  .enc td { height: 8mm; font-size: 13px; }
+  .enc .case { text-align: center; font-size: 15px; }
+  .sp { margin-top: 3mm; }
+  .sp td { height: 8.6mm; font-size: 12.5px; }
+  .sp .c { text-align: center; }
+  .nom b { text-transform: uppercase; }
+  .grade { font-size: 11px; }
+  .abs { font-size: 11px; font-style: italic; }
+
+  .autres { margin-top: 3mm; }
+  .autres td { height: 8mm; font-size: 12.5px; }
+  .autres .titre-sp { border: 0; text-align: center; font-weight: 700; font-size: 14px; line-height: 1.1; }
+  .autres .titre-sp small { font-size: 11px; display: block; }
+
+  .note2 { border-top: 1px solid #000; border-bottom: 1px solid #000; margin-top: 4mm; padding: 2px 0; font-size: 10.5px; }
+  .bas { display: flex; gap: 6mm; margin-top: 2mm; min-height: 22mm; }
+  .bas > div { flex: 1; font-size: 13px; }
+  .bas .zone { min-height: 17mm; margin-top: 2px; font-size: 12px; white-space: pre-wrap; }
+  .webact { text-align: right; font-weight: 700; font-size: 13px; border-top: 1px solid #000; padding-top: 4px; margin-top: 2mm; }
+  .box { display: inline-block; width: 11px; height: 11px; border: 1px solid #000; vertical-align: -1px; text-align: center; line-height: 9px; font-size: 11px; cursor: pointer; }
+  .erreur { color: #c0392b; font-family: system-ui, sans-serif; padding: 20px; }
+
+  @media print {
+    body { background: #fff; }
+    .barre { display: none !important; }
+    .page { margin: 0; box-shadow: none; padding: 0; width: auto; min-height: 0; }
+    [contenteditable]:hover, [contenteditable]:focus { background: none; outline: 0; }
+    .bandeau { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    tr { break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <div class="barre-fiche">
-    <button class="btn" onclick="print()">🖨️ Imprimer / Enregistrer en PDF</button>
-    <a class="btn gris" href="admin.html">← Retour</a>
-  </div>
-  <div id="fiche"><p class="vide">Chargement…</p></div>
-</main>
+<div class="barre">
+  <button onclick="print()">🖨️ Imprimer / Enregistrer en PDF</button>
+  <a href="admin.html">← Retour</a>
+  <small>Astuce : les zones vides (Lieu, Observation, Procédure…) sont modifiables en cliquant dessus avant d'imprimer.</small>
+</div>
+<div id="fiche"><p class="erreur" style="color:#555">Chargement…</p></div>
 <script>
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const frDate = (d) => d.split('-').reverse().join('/');
-const dureeMin = (d, f) => { const m = (h) => +h.slice(0, 2) * 60 + +h.slice(3); let x = m(f) - m(d); if (x < 0) x += 1440; return x; };
-const fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`);
-const STAT = { present: 'Présent', absent: 'Absent', autre: 'Autre' };
-const SERV = { garde: 'Garde', astreinte: 'Astreinte', autre: 'Autre' };
+const ORDRE_GRADES = ['CNE', 'LTN', 'ADC', 'ADJ', 'SCH', 'SGT', 'CCH', 'CPL', 'SAP1', 'SAP2', 'MSP', 'INF'];
+const ALIAS_GRADES = { CAPITAINE: 'CNE', LIEUTENANT: 'LTN', LT: 'LTN', ADJUDANTCHEF: 'ADC', ADJUDANT: 'ADJ', SERGENTCHEF: 'SCH', SERGENT: 'SGT',
+  CAPORALCHEF: 'CCH', CAPORAL: 'CPL', SAPEUR1: 'SAP1', SAPEUR2: 'SAP2', SAPEUR: 'SAP2', SAP: 'SAP2', '1CL': 'SAP1', '2CL': 'SAP2', INFP: 'INF', INFIRMIER: 'INF', INFIRMIERE: 'INF' };
+const rangGrade = (g) => { const k = String(g || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const i = ORDRE_GRADES.indexOf(ALIAS_GRADES[k] || k); return i < 0 ? ORDRE_GRADES.length : i; };
+const triGrade = (a, b) => rangGrade(a.grade) - rangGrade(b.grade) || a.nom.localeCompare(b.nom, 'fr') || a.prenom.localeCompare(b.prenom, 'fr');
+const POS = { garde: 'G', astreinte: 'Ast' };
+const LIGNES_EQUIPE = 14;   // comme la fiche papier
+const LIGNES_AUTRES = 2;
+const LIGNES_ENC = 2;
+
+const nomAgent = (l) => `${l.grade ? `<span class="grade">${esc(l.grade)}</span> ` : ''}<b>${esc(l.nom)}</b> ${esc(l.prenom)}`;
+const presence = (l) => (l.statut === 'present' ? '✔' : l.statut === 'absent' ? '<span class="abs">Absent</span>' : '<span class="abs">Autre</span>');
+const positionnement = (l) => (l.statut !== 'present' || !l.service ? '' : POS[l.service] || esc(l.precision || 'Autre'));
+const vide = (n, cols) => Array.from({ length: Math.max(0, n) }, () => `<tr>${'<td contenteditable></td>'.repeat(cols)}</tr>`).join('');
+
+function ligneEquipe(l) {
+  const it = l.interventions || [];
+  const deb = it.map((x) => esc(x.debut)).join('<br>');
+  const fin = it.map((x) => esc(x.fin)).join('<br>');
+  return `<tr><td class="nom">${nomAgent(l)}</td><td class="c">${positionnement(l)}</td><td class="c">${presence(l)}</td>
+    <td class="c">${deb}</td><td class="c">${fin}</td><td></td><td class="c" contenteditable></td></tr>`;
+}
+function ligneAutre(l) {
+  return `<tr><td class="nom">${nomAgent(l)}${l.equipeOrigine ? ` <span class="grade">(${esc(l.equipeOrigine)})</span>` : ''}</td>
+    <td class="c" style="text-align:center">${presence(l)}${positionnement(l) ? ' – ' + positionnement(l) : ''}</td><td></td><td class="c" contenteditable></td></tr>`;
+}
 
 (async () => {
   const el = document.getElementById('fiche');
@@ -51,28 +112,54 @@ const SERV = { garde: 'Garde', astreinte: 'Astreinte', autre: 'Autre' };
     const [f] = await r.json();
     if (!f) return (el.innerHTML = '<p class="erreur">FMPA introuvable.</p>');
     document.title = `Fiche FMPA – ${f.theme} – ${frDate(f.date)}`;
-    const horaire = f.heureDebut && f.heureFin ? `${esc(f.heureDebut)} → ${esc(f.heureFin)} (durée ${fmt(dureeMin(f.heureDebut, f.heureFin))})` : esc(f.duree || '');
-    const lignes = f.lignes.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.prenom.localeCompare(b.prenom, 'fr'));
-    const n = (s) => lignes.filter((l) => l.statut === s).length;
-    el.innerHTML = `<h1>FICHE DE FORMATION – FMPA</h1>
-      <table class="infos">
-        <tr><td>Nom de la FMPA</td><td>${esc(f.theme)}</td></tr>
-        <tr><td>Date</td><td>${frDate(f.date)}</td></tr>
-        <tr><td>Équipe</td><td>${esc(f.equipe)}</td></tr>
-        <tr><td>Horaires</td><td>${horaire || '—'}</td></tr>
-        <tr><td>Formateur(s)</td><td>${f.formateurs.map(esc).join(' &nbsp;;&nbsp; ') || '—'}</td></tr>
+
+    const lignes = f.lignes.slice().sort(triGrade);
+    const equipe = lignes.filter((l) => !l.renfort);
+    const autres = lignes.filter((l) => l.renfort);
+    const formateurs = f.formateurs || [];
+    const obs = lignes.filter((l) => l.commentaire).map((l) => `${l.nom} ${l.prenom} : ${l.commentaire}`).join('\n');
+
+    el.innerHTML = `<div class="page">
+      <div class="bandeau" contenteditable>FICHE DE PRÉSENCE F.M.P.A.</div>
+
+      <table class="entete"><tr>
+        <td style="width:22%"><span class="lbl">Date :</span> <span class="val">${frDate(f.date)}</span></td>
+        <td style="width:36%"><span class="lbl">Horaire:</span> de <span class="val">${esc(f.heureDebut || '')}</span> &nbsp; à <span class="val">${esc(f.heureFin || '')}</span></td>
+        <td style="border-left:1px solid #000"><span class="lbl">Lieu:</span> <span class="val" contenteditable>&nbsp;</span></td>
+      </tr></table>
+      <div class="theme"><b>Thème :</b> <span class="val" contenteditable>${esc(f.theme)}</span></div>
+
+      <div class="note1"><sup>(1)</sup> Cocher la case correspondant à votre profil</div>
+      <table class="enc">
+        <colgroup><col style="width:36%"><col style="width:9%"><col style="width:17%"><col></colgroup>
+        <tr><th rowspan="2">ENCADREMENT(S)</th><th colspan="2">Profil <sup>(1)</sup></th><th rowspan="2">Signature (en fin de manœuvre)</th></tr>
+        <tr><th style="font-weight:normal">Acc Pro</th><th style="font-weight:normal;font-size:10.5px">For Acc /Concepteur<br>Formateur <b>S.U.A.P.</b></th></tr>
+        ${formateurs.map((n) => `<tr><td><b>${esc(n)}</b></td><td class="case"><span class="box" onclick="this.textContent=this.textContent?'':'✕'"></span></td><td class="case"><span class="box" onclick="this.textContent=this.textContent?'':'✕'"></span></td><td></td></tr>`).join('')}
+        ${vide(LIGNES_ENC - formateurs.length, 4)}
       </table>
-      <div style="overflow-x:auto"><table class="liste">
-        <thead><tr><th style="width:30px">N°</th><th>Grade</th><th>Nom</th><th>Prénom</th><th>Équipe d'origine</th><th>Statut</th><th>Service</th><th>Interventions</th><th>Observations</th><th style="width:130px">Émargement</th></tr></thead>
-        <tbody>${lignes.map((l, i) => `<tr>
-          <td style="text-align:center">${i + 1}</td><td>${esc(l.grade)}</td><td><b>${esc(l.nom)}</b></td><td>${esc(l.prenom)}</td><td>${esc(l.equipeOrigine)}</td>
-          <td class="p-${l.statut}" style="text-align:center">${STAT[l.statut]}</td>
-          <td class="${l.service ? 'svc' : ''}" style="text-align:center">${l.service ? SERV[l.service] + (l.precision ? ' : ' + esc(l.precision) : '') : ''}</td>
-          <td>${l.interventions.map((x) => esc(x.debut) + ' → ' + esc(x.fin)).join('<br>')}</td>
-          <td>${[l.renfort ? 'Renfort' : '', esc(l.commentaire)].filter(Boolean).join(' – ')}</td><td></td></tr>`).join('')}</tbody>
-      </table></div>
-      <div class="total">Effectif : ${lignes.length} &nbsp;•&nbsp; Présents : ${n('present')} &nbsp;•&nbsp; Absents : ${n('absent')} &nbsp;•&nbsp; Autre : ${n('autre')}</div>
-      <div class="signs"><div>Signature du (des) formateur(s) :</div><div>Visa du chef de centre :</div></div>`;
+
+      <table class="sp">
+        <colgroup><col style="width:24%"><col style="width:19%"><col style="width:8%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:18%"><col></colgroup>
+        <tr><th>SP équipe</th><th style="font-size:10.5px">Positionnement<br>Postée (G) / Astreinte (Ast)</th><th>Présent</th><th colspan="2">Horaire d'intervention</th><th>Signature<br>(en fin de manœuvre)</th><th style="font-weight:normal">Agent prévenu <sup>(2)</sup></th></tr>
+        ${equipe.map(ligneEquipe).join('')}
+        ${vide(LIGNES_EQUIPE - equipe.length, 7)}
+      </table>
+
+      <table class="autres">
+        <colgroup><col style="width:13%"><col style="width:26%"><col style="width:13%"><col style="width:31%"><col></colgroup>
+        <tr><td class="titre-sp" rowspan="${Math.max(LIGNES_AUTRES, autres.length) + 1}">SP<small>supplémentaire</small></td>
+          <th>Autre(s) SP</th><th>Présent</th><th>Signature (en fin de manœuvre)</th><th style="font-weight:normal">Agent prévenu <sup>(2)</sup></th></tr>
+        ${autres.map(ligneAutre).join('')}
+        ${vide(LIGNES_AUTRES - autres.length, 4)}
+      </table>
+
+      <div class="note2"><sup>(2)</sup> En Cas de <u><b>NON</b> validation du Sapeurs pompiers :</u> prévenir celui ci, informer le Chef de CIS et/ou son adjoint et/ou le C.L.F.S. du CIS par mail.</div>
+      <div class="bas">
+        <div><span class="lbl">Observation :</span><div class="zone" contenteditable>${esc(obs)}</div></div>
+        <div><span class="lbl">Procédure mise en place :</span><div class="zone" contenteditable></div></div>
+      </div>
+      <div class="webact">Web Act <span class="box" onclick="this.textContent=this.textContent?'':'✕'"></span></div>
+    </div>`;
   } catch {
     el.innerHTML = '<p class="erreur">Impossible de charger la fiche.</p>';
   }
