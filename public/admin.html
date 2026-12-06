@@ -198,7 +198,7 @@ async function chargerFmpa() {
         ${l.interventions.length ? `<br><small>🚨 ${l.interventions.map((i) => esc(i.debut) + ' → ' + esc(i.fin)).join(' ; ')}</small>` : ''}
         ${l.commentaire ? `<br><small>${esc(l.commentaire)}</small>` : ''}</td></tr>`).join('')}</table>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">
-        <a class="btn petit" href="fiche.html?id=${f.id}" target="_blank">🖨️ Fiche (imprimer / PDF)</a>
+        <a class="btn petit" href="fiche.html?id=${f.id}" target="_blank">🖨️ Fiche PDF (modèle papier)</a>
         <a class="btn sec petit" href="api/admin/fiche-xlsx/${f.id}">📊 Fiche Excel</a>
         <button class="btn gris petit" data-supf="${f.id}">🗑️ Supprimer</button></div>
     </details>`;
