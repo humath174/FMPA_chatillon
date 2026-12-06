@@ -70,7 +70,7 @@
       <h2>Agents</h2>
       <div class="carte">
         <div class="ligne2">
-          <div><label for="agGrade">Grade</label><select id="agGrade"><option value="">— Grade —</option><option>SAP2</option><option>SAP1</option><option>CPL</option><option>CCH</option><option>SGT</option><option>SCH</option><option>ADJ</option><option>ADC</option><option>LTN</option><option>CNE</option><option>MSP</option><option>INFP</option></select></div>
+          <div><label for="agGrade">Grade</label><select id="agGrade"><option value="">— Grade —</option><option>SAP2</option><option>SAP1</option><option>CPL</option><option>CCH</option><option>SGT</option><option>SCH</option><option>ADJ</option><option>ADC</option><option>LTN</option><option>CNE</option><option>MSP</option><option>INF</option></select></div>
           <div><label>Équipe</label><select id="agEq"></select></div>
         </div>
         <div class="ligne2">
@@ -110,9 +110,9 @@
 </main>
 
 <script>
-const ORDRE_GRADES = ['CNE', 'LTN', 'ADC', 'ADJ', 'SCH', 'SGT', 'CCH', 'CPL', 'SAP1', 'SAP2', 'MSP', 'INFP'];
+const ORDRE_GRADES = ['CNE', 'LTN', 'ADC', 'ADJ', 'SCH', 'SGT', 'CCH', 'CPL', 'SAP1', 'SAP2', 'MSP', 'INF'];
 const ALIAS_GRADES = { CAPITAINE: 'CNE', LIEUTENANT: 'LTN', LT: 'LTN', ADJUDANTCHEF: 'ADC', ADJUDANT: 'ADJ', SERGENTCHEF: 'SCH', SERGENT: 'SGT',
-  CAPORALCHEF: 'CCH', CAPORAL: 'CPL', SAPEUR1: 'SAP1', SAPEUR2: 'SAP2', SAPEUR: 'SAP2', SAP: 'SAP2', '1CL': 'SAP1', '2CL': 'SAP2' };
+  CAPORALCHEF: 'CCH', CAPORAL: 'CPL', SAPEUR1: 'SAP1', SAPEUR2: 'SAP2', SAPEUR: 'SAP2', SAP: 'SAP2', '1CL': 'SAP1', '2CL': 'SAP2', INFP: 'INF', INFIRMIER: 'INF', INFIRMIERE: 'INF' };
 const rangGrade = (g) => { const k = String(g || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const i = ORDRE_GRADES.indexOf(ALIAS_GRADES[k] || k); return i < 0 ? ORDRE_GRADES.length : i; };
 const triGrade = (a, b) => rangGrade(a.grade) - rangGrade(b.grade) || a.nom.localeCompare(b.nom, 'fr') || a.prenom.localeCompare(b.prenom, 'fr');
 const $ = (id) => document.getElementById(id);
