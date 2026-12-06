@@ -56,6 +56,25 @@ Pas besoin de créer les tables : l'application les crée toute seule au premier
 
 Changer `ADMIN_PASSWORD` déconnecte automatiquement toutes les sessions ouvertes.
 
+## Envoi automatique de la fiche par mail
+À chaque FMPA enregistrée, un mail est envoyé à **fs.chat@sdis01.fr** avec le résumé et la **fiche de présence en PDF** en pièce jointe.
+Dans l'espace chef de centre, chaque séance a aussi les boutons **📄 PDF** et **📧 Renvoyer par mail**.
+
+Pour l'activer, ajoutez ces variables sur Netlify (**Site configuration → Environment variables**), puis redéployez (**Deploys → Trigger deploy**) :
+
+| Variable | Exemple | Rôle |
+|---|---|---|
+| `SMTP_HOST` | `smtp.gmail.com` | serveur d'envoi |
+| `SMTP_PORT` | `587` | port (587 ou 465) |
+| `SMTP_USER` | `fmpa.chatillon@gmail.com` | adresse qui envoie |
+| `SMTP_PASS` | mot de passe d'application | mot de passe SMTP |
+| `MAIL_TO` | `fs.chat@sdis01.fr` | facultatif : destinataire(s), séparés par des virgules |
+| `MAIL_FROM` | `FMPA Châtillon <fmpa.chatillon@gmail.com>` | facultatif : expéditeur affiché |
+
+Avec Gmail : activez la validation en deux étapes sur le compte, puis créez un **mot de passe d'application**
+(https://myaccount.google.com/apppasswords) et mettez-le dans `SMTP_PASS` (pas le mot de passe normal du compte).
+`/api/diagnostic` indique si l'envoi de mail est configuré. Si l'envoi échoue, la FMPA est quand même enregistrée.
+
 ## Données et sauvegarde
 Les données sont dans Supabase (**Table Editor** : tables `equipes`, `agents`, `fmpa`).
 L'accès par l'API publique de Supabase est bloqué (RLS activé) : seule l'application peut lire les données.

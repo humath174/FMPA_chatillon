@@ -397,6 +397,7 @@ $('valider').onclick = async () => {
     localStorage.removeItem(brouillonKey());
     const v = Object.values(saisie);
     $('resume').textContent = `${$('theme').value.trim()} – ${equipe.nom} – ${$('date').value.split('-').reverse().join('/')} : ${v.filter((x) => x.statut === 'present').length} présent(s) sur ${v.length}.`;
+    $('resume').insertAdjacentHTML('beforeend', j.mail === 'envoye' ? '<br><br>📧 Fiche envoyée par mail.' : j.mail === 'erreur' ? '<br><br>⚠️ La FMPA est enregistrée mais le mail n\'a pas pu partir (le chef de centre peut le renvoyer).' : '');
     ['etapeSaisie', 'barre', 'btnChanger'].forEach((k) => $(k).classList.add('cache'));
     $('etapeOk').classList.remove('cache');
     window.scrollTo(0, 0);
