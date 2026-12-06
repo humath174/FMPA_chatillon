@@ -37,6 +37,7 @@
       <button data-o="fmpa" class="on">📋 FMPA</button>
       <button data-o="personnel">👥 Personnel</button>
       <button data-o="qr">📱 QR codes</button>
+      <button data-lien="suivi.html">📅 Suivi annuel / retards</button>
     </div>
 
     <!-- FMPA -->
@@ -233,6 +234,7 @@ $('deco').onclick = async () => { await fetch('api/admin/logout', { method: 'POS
 
 document.querySelector('.onglets').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.lien) return (location.href = b.dataset.lien);
   document.querySelectorAll('.onglets button').forEach((x) => x.classList.toggle('on', x === b));
   ['fmpa', 'personnel', 'qr'].forEach((o) => $('o-' + o).classList.toggle('cache', o !== b.dataset.o));
 };

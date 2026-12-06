@@ -6,6 +6,11 @@ Saisie des FMPA sur téléphone via QR code, plus un espace chef de centre avec 
   Pour un agent présent : Garde, Astreinte ou Autre, et si besoin les heures d'intervention. Chaque FMPA a un nom, des heures de début/fin et un ou plusieurs formateurs.
   Les renforts d'autres équipes s'ajoutent avec le menu déroulant.
 - **Chef de centre** : `https://VOTRE-SITE.netlify.app/admin.html` + mot de passe → séances, export Excel, gestion du personnel, QR codes à imprimer.
+- **Suivi annuel / retards** (bouton « 📅 Suivi annuel » dans l'espace chef de centre, page `suivi.html`) :
+  - **Programme** : un thème de FMPA par mois et par équipe (colonne « Toutes les équipes » pour mettre le même thème partout).
+  - **Équipes** : pour chaque mois, la FMPA programmée a-t-elle été faite (date), est-elle en retard ou à faire ?
+  - **Agents** : tableau agent × mois (✔ faite, ✖ en retard, ⏳ à faire ce mois-ci) avec le nombre de retards. Un agent absent peut rattraper en étant noté présent à une FMPA du même thème avec une autre équipe.
+  - Sur la page de saisie, le thème programmé du mois est proposé automatiquement : gardez ce nom pour que la FMPA soit reconnue.
 
 ---
 

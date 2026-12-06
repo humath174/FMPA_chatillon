@@ -28,7 +28,7 @@
 
     <a href="admin.html" class="acces-chef">
       <span class="ico">🔒</span>
-      <span><b>Espace chef de centre</b><small>Suivi des FMPA, export Excel, personnel, QR codes</small></span>
+      <span><b>Espace chef de centre</b><small>Suivi des FMPA et des retards, export Excel, personnel, QR codes</small></span>
       <span class="fleche">›</span>
     </a>
   </section>
@@ -45,6 +45,7 @@
       </div>
       <label for="theme" class="requis">Nom de la FMPA</label>
       <input id="theme" placeholder="ex : ARI, secours routier, SUAP…" autocomplete="off" enterkeyhint="next">
+      <div id="themeMois" class="info cache" style="margin:8px 0 0"></div>
       <label>Formateur(s)</label>
       <div id="formateurs"></div>
       <button class="btn sec petit" id="addFormateur" type="button" style="margin-top:4px">+ Ajouter un formateur</button>
@@ -216,6 +217,7 @@ function choisir(id) {
   $('labelRenfort').textContent = libre ? 'Ajouter un agent' : 'Ajouter un agent venu en renfort';
   rendreFormateurs();
   rendre();
+  chargerThemeMois();
   window.scrollTo(0, 0);
 }
 
@@ -404,6 +406,37 @@ $('valider').onclick = async () => {
     $('valider').disabled = false;
   }
 };
+
+// Thème programmé pour l'équipe ce mois-ci (proposé à l'agent)
+let themeProgramme = '';
+async function chargerThemeMois() {
+  const box = $('themeMois');
+  themeProgramme = '';
+  box.classList.add('cache');
+  if (!equipe || equipe.id === LIBRE || !/^\d{4}-\d{2}/.test($('date').value)) return;
+  try {
+    const r = await fetch('api/programme?mois=' + $('date').value.slice(0, 7));
+    const p = (await r.json()).find((x) => x.equipeId === equipe.id);
+    if (!p) return;
+    themeProgramme = p.theme;
+    if (!$('theme').value.trim()) { $('theme').value = p.theme; sauverBrouillon(); }
+    majThemeMois();
+  } catch {}
+}
+function majThemeMois() {
+  const box = $('themeMois');
+  if (!themeProgramme) return box.classList.add('cache');
+  const egal = $('theme').value.trim().toLowerCase() === themeProgramme.trim().toLowerCase();
+  box.innerHTML = egal ? `<span>📅 FMPA du mois : <b>${esc(themeProgramme)}</b> ✔</span>` :
+    `<span>📅 FMPA prévue ce mois-ci : <b>${esc(themeProgramme)}</b></span> <button type="button" id="utiliserTheme">Utiliser ce thème</button>`;
+  box.classList.remove('cache');
+}
+$('date').addEventListener('change', chargerThemeMois);
+$('theme').addEventListener('input', majThemeMois);
+$('themeMois').addEventListener('click', (e) => {
+  if (e.target.id !== 'utiliserTheme') return;
+  $('theme').value = themeProgramme; sauverBrouillon(); majThemeMois();
+});
 
 init().catch(() => ($('chargement').textContent = 'Impossible de charger les données. Vérifiez la connexion.'));
 </script>

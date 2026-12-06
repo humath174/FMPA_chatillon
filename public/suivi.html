@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c0392b">
+<title>Suivi annuel – FMPA</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  main { max-width: 1150px; }
+  .annee { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 14px; }
+  .annee b { font-size: 1.4rem; min-width: 70px; text-align: center; }
+  .annee .btn { width: auto; padding: 8px 16px; }
+  .stats { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 600px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .defil { overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
+  table.grille { min-width: 760px; }
+  table.grille th, table.grille td { text-align: center; vertical-align: middle; padding: 6px 4px; }
+  table.grille th:first-child, table.grille td:first-child { text-align: left; position: sticky; left: 0; background: #fff; z-index: 1; }
+  table.grille .agent-nom { white-space: nowrap; }
+  table.grille .agent-nom small { color: var(--gris); }
+  .grp td { background: var(--gris-c) !important; font-weight: 700; text-align: left !important; }
+  .cel { display: inline-block; min-width: 34px; padding: 4px 6px; border-radius: 8px; font-size: .78rem; font-weight: 700; line-height: 1.2; }
+  .st-fait { background: #d4f3df; color: #146c3a; }
+  .st-retard { background: #fde1de; color: #a3271b; }
+  .st-encours { background: #fff1cc; color: #8a5a00; }
+  .st-avenir { background: var(--gris-c); color: var(--gris); }
+  .st-aucun { color: #c4c8cf; }
+  .mois-courant { outline: 2px solid var(--orange); outline-offset: -2px; }
+  .prog input { min-height: 38px; padding: 6px 8px; font-size: .88rem; }
+  .prog td { min-width: 150px; }
+  .prog td:first-child { min-width: 90px; font-weight: 600; }
+  .prog .commun input { border-style: dashed; }
+  .prog .ok { box-shadow: 0 0 0 3px rgba(30,142,78,.35); border-color: var(--vert); }
+  .filtres { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+  .legende { display: flex; flex-wrap: wrap; gap: 8px; font-size: .8rem; color: var(--gris); margin: 8px 2px; }
+  .badge-retard { background: var(--rouge); color: #fff; border-radius: 99px; padding: 2px 9px; font-weight: 700; font-size: .8rem; }
+</style>
+</head>
+<body style="padding-bottom:30px">
+<header>
+  <div class="logo" aria-hidden="true">📅</div>
+  <h1>Suivi annuel <span class="sous">Programme et retards FMPA</span></h1>
+  <a href="admin.html" class="btn-entete">← <span class="txt-long">Chef de centre</span></a>
+</header>
+
+<main>
+  <div id="nonConnecte" class="carte cache" style="text-align:center;margin-top:30px">
+    <p>Vous devez être connecté à l'espace chef de centre.</p>
+    <a class="btn" href="admin.html">Se connecter</a>
+  </div>
+
+  <section id="app" class="cache">
+    <div class="annee">
+      <button class="btn gris" id="prec" aria-label="Année précédente">‹</button>
+      <b id="txtAnnee"></b>
+      <button class="btn gris" id="suiv" aria-label="Année suivante">›</button>
+    </div>
+    <div class="stats" id="stats"></div>
+
+    <div class="onglets" style="margin-top:14px">
+      <button data-o="agents" class="on">🧑‍🚒 Agents</button>
+      <button data-o="equipes">👥 Équipes</button>
+      <button data-o="programme">🗓️ Programme</button>
+    </div>
+
+    <!-- Agents -->
+    <div id="o-agents">
+      <div class="carte">
+        <div class="filtres">
+          <div><label for="fEq" style="margin-top:0">Équipe</label><select id="fEq"></select></div>
+          <div><label for="fRech" style="margin-top:0">Rechercher</label><input type="search" id="fRech" placeholder="Nom, prénom…"></div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="fRetard"> Seulement les agents en retard</label>
+      </div>
+      <div class="legende">
+        <span><span class="cel st-fait">✔</span> faite</span>
+        <span><span class="cel st-retard">✖</span> en retard</span>
+        <span><span class="cel st-encours">⏳</span> à faire ce mois-ci</span>
+        <span><span class="cel st-avenir">·</span> à venir</span>
+        <span><span class="cel st-aucun">—</span> pas de thème programmé</span>
+      </div>
+      <div class="carte"><div class="defil"><table class="grille" id="tabAgents"></table></div></div>
+      <p class="aide">Une FMPA est comptée « faite » si l'agent a été noté <b>présent</b> à une FMPA du même thème dans l'année (avec son équipe ou en renfort dans une autre). Passez le doigt / la souris sur une case pour le détail.</p>
+    </div>
+
+    <!-- Équipes -->
+    <div id="o-equipes" class="cache">
+      <div class="carte"><div class="defil"><table class="grille" id="tabEquipes"></table></div></div>
+      <p class="aide">✔ = FMPA du thème programmé saisie pour l'équipe (date indiquée ; ⚠ = faite après le mois prévu).</p>
+    </div>
+
+    <!-- Programme -->
+    <div id="o-programme" class="cache">
+      <div class="carte">
+        <p style="margin-top:0;font-size:.9rem;color:var(--gris)">Indiquez le thème de la FMPA que chaque équipe doit faire chaque mois.
+          La colonne <b>« Toutes les équipes »</b> remplit d'un coup le même thème pour les 4 équipes. L'enregistrement est automatique.
+          Sur la page de saisie, le thème du mois est proposé aux agents.</p>
+        <div class="defil"><table class="prog" id="tabProg"></table></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const frDate = (d) => d.split('-').reverse().join('/');
+const NOMS_MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const COURT = ['Janv', 'Févr', 'Mars', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
+const nomMois = (m) => NOMS_MOIS[+m.slice(5) - 1];
+let annee = new Date().getFullYear();
+let data = null;
+
+async function api(url, opts = {}) {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts, body: opts.body && JSON.stringify(opts.body) });
+  if (r.status === 401) { $('app').classList.add('cache'); $('nonConnecte').classList.remove('cache'); throw new Error('Non connecté'); }
+  const j = await r.json().catch(() => ({ error: `Erreur du serveur (${r.status})` }));
+  if (!r.ok) { alert(j.error || 'Erreur'); throw new Error(j.error); }
+  return j;
+}
+
+async function charger() {
+  $('txtAnnee').textContent = annee;
+  data = await api('api/admin/suivi?annee=' + annee);
+  $('app').classList.remove('cache');
+  const curEq = $('fEq').value;
+  $('fEq').innerHTML = '<option value="">Toutes les équipes</option>' + data.equipes.map((e) => `<option value="${e.id}">${esc(e.nom)}</option>`).join('');
+  $('fEq').value = curEq;
+  rendreStats(); rendreAgents(); rendreEquipes(); rendreProgramme();
+}
+
+function rendreStats() {
+  const enRetard = data.agents.filter((a) => a.retards).length;
+  const totRetards = data.agents.reduce((t, a) => t + a.retards, 0);
+  const cases = data.equipes.flatMap((e) => Object.values(e.mois)).filter((x) => x.statut !== 'aucun');
+  const faites = cases.filter((x) => x.statut === 'fait').length;
+  const dues = cases.filter((x) => x.statut === 'fait' || x.statut === 'retard').length;
+  const eqRetard = cases.filter((x) => x.statut === 'retard').length;
+  $('stats').innerHTML = `<div class="stat"><b style="color:var(--rouge)">${enRetard}</b><span>Agents en retard</span></div>
+    <div class="stat"><b>${totRetards}</b><span>FMPA en retard (agents)</span></div>
+    <div class="stat"><b>${faites}/${dues || 0}</b><span>FMPA équipes faites</span></div>
+    <div class="stat"><b style="color:${eqRetard ? 'var(--rouge)' : 'var(--vert)'}">${eqRetard}</b><span>FMPA équipes en retard</span></div>`;
+}
+
+function cellule(x, m) {
+  const cls = m === data.moisCourant ? ' mois-courant' : '';
+  if (x.statut === 'aucun') return `<td class="${cls}"><span class="cel st-aucun">—</span></td>`;
+  const titre = `${nomMois(m)} : ${x.theme}` + (x.date ? ` – faite le ${frDate(x.date)}` : x.statut === 'retard' ? ' – EN RETARD' : x.statut === 'encours' ? ' – à faire ce mois-ci' : ' – à venir') + (x.motif ? ` (${x.motif})` : '');
+  const txt = { fait: x.date ? frDate(x.date).slice(0, 5) : '✔', retard: '✖', encours: '⏳', avenir: '·' }[x.statut];
+  return `<td class="${cls}" title="${esc(titre)}"><span class="cel st-${x.statut}">${x.horsDelai ? '⚠ ' : ''}${txt}</span></td>`;
+}
+const enteteMois = (premier) => `<tr><th>${premier}</th>${data.mois.map((m, i) => `<th class="${m === data.moisCourant ? 'mois-courant' : ''}">${COURT[i]}</th>`).join('')}`;
+
+function rendreAgents() {
+  const eq = $('fEq').value;
+  const mots = norm($('fRech').value).split(/\s+/).filter(Boolean);
+  const liste = data.agents.filter((a) => (!eq || a.equipeId === eq) && (!$('fRetard').checked || a.retards)
+    && mots.every((w) => norm(`${a.nom} ${a.prenom} ${a.grade}`).includes(w)));
+  let html = enteteMois('Agent') + '<th>Retard</th></tr>';
+  for (const e of data.equipes) {
+    const ag = liste.filter((a) => a.equipeId === e.id);
+    if (!ag.length) continue;
+    html += `<tr class="grp"><td colspan="${data.mois.length + 2}">${esc(e.nom)} – ${ag.length} agent(s)</td></tr>`;
+    html += ag.map((a) => `<tr><td class="agent-nom"><small>${esc(a.grade)}</small> <b>${esc(a.nom)}</b> ${esc(a.prenom)}</td>
+      ${data.mois.map((m) => cellule(a.mois[m], m)).join('')}
+      <td>${a.retards ? `<span class="badge-retard">${a.retards}</span>` : '<span style="color:var(--vert)">✔</span>'}</td></tr>`).join('');
+  }
+  $('tabAgents').innerHTML = liste.length ? html : '<tr><td class="vide">Aucun agent.</td></tr>';
+}
+
+function rendreEquipes() {
+  $('tabEquipes').innerHTML = enteteMois('Équipe') + '</tr>' + data.equipes.map((e) => `<tr><td><b>${esc(e.nom)}</b></td>${data.mois.map((m) => cellule(e.mois[m], m)).join('')}</tr>`).join('');
+}
+
+function rendreProgramme() {
+  const t = (m, id) => (data.equipes.find((e) => e.id === id).mois[m].theme || '');
+  $('tabProg').innerHTML = `<tr><th>Mois</th><th>Toutes les équipes</th>${data.equipes.map((e) => `<th>${esc(e.nom)}</th>`).join('')}</tr>` +
+    data.mois.map((m) => {
+      const themes = data.equipes.map((e) => t(m, e.id));
+      const commun = themes.length && themes.every((x) => x === themes[0]) ? themes[0] : '';
+      return `<tr class="${m === data.moisCourant ? 'mois-courant' : ''}"><td>${nomMois(m)}</td>
+        <td class="commun"><input data-mois="${m}" data-eq="toutes" value="${esc(commun)}" placeholder="Même thème pour tous"></td>
+        ${data.equipes.map((e) => `<td><input data-mois="${m}" data-eq="${e.id}" value="${esc(t(m, e.id))}" placeholder="Thème…"></td>`).join('')}</tr>`;
+    }).join('');
+}
+
+$('tabProg').addEventListener('change', async (ev) => {
+  const el = ev.target;
+  if (!el.dataset.mois) return;
+  await api('api/admin/programme', { method: 'PUT', body: { mois: el.dataset.mois, equipeId: el.dataset.eq, theme: el.value } });
+  el.classList.add('ok'); setTimeout(() => el.classList.remove('ok'), 900);
+  if (el.dataset.eq === 'toutes') document.querySelectorAll(`#tabProg input[data-mois="${el.dataset.mois}"]`).forEach((x) => (x.value = el.value.trim()));
+  const ongletProg = document.querySelector('.onglets .on').dataset.o === 'programme';
+  data = await api('api/admin/suivi?annee=' + annee);
+  rendreStats(); rendreAgents(); rendreEquipes();
+  if (!ongletProg) rendreProgramme();
+});
+
+document.querySelector('.onglets').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('.onglets button').forEach((x) => x.classList.toggle('on', x === b));
+  ['agents', 'equipes', 'programme'].forEach((o) => $('o-' + o).classList.toggle('cache', o !== b.dataset.o));
+};
+['fEq', 'fRetard'].forEach((k) => ($(k).onchange = rendreAgents));
+$('fRech').oninput = rendreAgents;
+$('prec').onclick = () => { annee--; charger(); };
+$('suiv').onclick = () => { annee++; charger(); };
+
+charger().catch(() => {});
+</script>
+</body>
+</html>
