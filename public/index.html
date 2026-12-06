@@ -9,22 +9,33 @@
 </head>
 <body>
 <header>
-  <h1>🚒 Saisie FMPA <span class="sous" id="sousTitre">Choisissez votre équipe</span></h1>
-  <button id="btnChanger" class="cache">Équipe</button>
+  <div class="logo" aria-hidden="true">🚒</div>
+  <h1>Saisie FMPA <span class="sous" id="sousTitre">Choisissez votre équipe</span></h1>
+  <button id="btnChanger" class="cache" type="button">⇄ <span class="txt-long">Équipe</span></button>
+  <a href="admin.html" class="btn-entete btn-chef" id="btnChef" title="Espace chef de centre">🔒 <span class="txt-long">Chef de centre</span></a>
 </header>
 
 <main>
   <!-- Étape 1 : choix de l'équipe -->
   <section id="etapeEquipe">
     <h2>Quelle équipe ?</h2>
+    <p class="intro">Touchez votre équipe pour saisir la présence à la FMPA.</p>
     <div class="equipes" id="listeEquipes"></div>
-    <button class="btn sec" id="btnLibre" style="margin-top:14px">➕ Manœuvre sans équipe</button>
-    <p style="text-align:center;color:var(--gris);font-size:.85rem;margin-top:6px">Pour une manœuvre avec des agents de plusieurs équipes</p>
     <p class="vide" id="chargement">Chargement…</p>
+    <div class="separateur">ou</div>
+    <button class="btn sec" id="btnLibre" type="button">➕ Manœuvre sans équipe</button>
+    <p class="aide">Pour une manœuvre avec des agents de plusieurs équipes</p>
+
+    <a href="admin.html" class="acces-chef">
+      <span class="ico">🔒</span>
+      <span><b>Espace chef de centre</b><small>Suivi des FMPA, export Excel, personnel, QR codes</small></span>
+      <span class="fleche">›</span>
+    </a>
   </section>
 
   <!-- Étape 2 : saisie -->
   <section id="etapeSaisie" class="cache">
+    <div id="infoBrouillon" class="info cache"><span>📝 Brouillon restauré : votre saisie précédente a été reprise.</span><button type="button" id="effacerBrouillon">Repartir de zéro</button></div>
     <div class="carte">
       <label for="date" style="margin-top:0">Date</label>
       <input type="date" id="date">
@@ -32,7 +43,7 @@
         <div><label for="heureDebut">Heure de début</label><input type="time" id="heureDebut"></div>
         <div><label for="heureFin">Heure de fin</label><input type="time" id="heureFin"></div>
       </div>
-      <label for="theme">Nom de la FMPA</label>
+      <label for="theme" class="requis">Nom de la FMPA</label>
       <input id="theme" placeholder="ex : ARI, secours routier, SUAP…" autocomplete="off" enterkeyhint="next">
       <label>Formateur(s)</label>
       <div id="formateurs"></div>
@@ -76,7 +87,8 @@
 
 <div class="barre cache" id="barre">
   <div class="inner">
-    <div class="compteurs" id="compteurs"></div>
+    <div class="progression" aria-hidden="true"><div id="progress"></div></div>
+    <div class="compteurs" id="compteurs" aria-live="polite"></div>
     <button class="btn" id="valider">Valider la FMPA</button>
   </div>
 </div>
@@ -152,12 +164,19 @@ function sauverBrouillon() {
   }));
 }
 
+// date du jour en heure locale (valueAsDate utilise l'UTC : mauvaise date entre minuit et 2h)
+const aujourdhui = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const charger = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+const aBrouillon = (id) => !!localStorage.getItem(`fmpa-brouillon-${id}`);
+
 async function init() {
-  [equipes, agents] = await Promise.all([fetch('api/equipes').then((r) => r.json()), fetch('api/agents').then((r) => r.json())]);
+  [equipes, agents] = await Promise.all([charger('api/equipes'), charger('api/agents')]);
   $('chargement').remove();
   prepFormateurs();
-  $('listeEquipes').innerHTML = equipes.map((e) => `<button data-id="${e.id}">${esc(e.nom)}</button>`).join('')
-    || '<p class="vide">Aucune équipe configurée.</p>';
+  $('listeEquipes').innerHTML = equipes.map((e) => {
+    const nb = agents.filter((a) => a.equipeId === e.id).length;
+    return `<button type="button" data-id="${e.id}"><span>${esc(e.nom)}</span><span class="eq-nb">${nb} agent${nb > 1 ? 's' : ''}</span>${aBrouillon(e.id) ? '<span class="eq-brouillon">brouillon</span>' : ''}</button>`;
+  }).join('') || '<p class="vide">Aucune équipe configurée.</p>';
   $('listeEquipes').onclick = (ev) => { const b = ev.target.closest('button'); if (b) choisir(b.dataset.id); };
   $('selEquipeEntiere').innerHTML = '<option value="">— Choisir une équipe —</option>' + equipes.map((e) => `<option value="${e.id}">${esc(e.nom)}</option>`).join('');
   $('btnLibre').onclick = () => choisir(LIBRE);
@@ -168,7 +187,7 @@ async function init() {
 function choisir(id) {
   equipe = id === LIBRE ? { id: LIBRE, nom: 'Sans équipe (manœuvre)' } : equipes.find((e) => e.id === id);
   saisie = {};
-  $('date').valueAsDate = new Date();
+  $('date').value = aujourdhui();
   ['theme', 'heureDebut', 'heureFin'].forEach((k) => ($(k).value = ''));
   formateurs = [{ sel: '', autre: '' }];
   agents.filter((a) => a.equipeId === id).forEach((a) => (saisie[a.id] = nouveau()));
@@ -183,6 +202,8 @@ function choisir(id) {
     CHAMPS.forEach((k) => b[k] && ($(k).value = b[k]));
     if (Array.isArray(b.formateursEtat) && b.formateursEtat.length) formateurs = b.formateursEtat;
   }
+  $('infoBrouillon').classList.toggle('cache', !b);
+  $('erreur').classList.add('cache');
   $('etapeEquipe').classList.add('cache');
   $('etapeSaisie').classList.remove('cache');
   $('barre').classList.remove('cache');
@@ -245,9 +266,10 @@ function compter() {
   const n = (s) => v.filter((x) => x.statut === s).length;
   const sv = (s) => v.filter((x) => x.statut === 'present' && x.service === s).length;
   const reste = v.filter((x) => !x.statut).length;
+  $('progress').style.width = v.length ? `${Math.round(((v.length - reste) / v.length) * 100)}%` : '0';
   $('compteurs').innerHTML = `<span>✅ <b>${n('present')}</b></span><span>❌ <b>${n('absent')}</b></span><span>📝 <b>${n('autre')}</b></span>` +
     (sv('garde') ? `<span>🚒 garde <b>${sv('garde')}</b></span>` : '') + (sv('astreinte') ? `<span>📟 astreinte <b>${sv('astreinte')}</b></span>` : '') + (sv('autre') ? `<span>➕ autre service <b>${sv('autre')}</b></span>` : '') +
-    (reste ? `<span style="color:var(--rouge)">À remplir : <b style="color:var(--rouge)">${reste}</b></span>` : '');
+    (reste ? `<span class="reste">À remplir : <b>${reste}</b></span>` : '');
   $('valider').textContent = reste ? `Valider (${reste} restant${reste > 1 ? 's' : ''})` : 'Valider la FMPA';
 }
 
@@ -312,11 +334,12 @@ $('toutPresent').onclick = () => {
   Object.values(saisie).forEach((v) => { if (!v.statut) v.statut = 'present'; });
   rendre(); sauverBrouillon();
 };
-$('reinit').onclick = () => {
+$('reinit').onclick = $('effacerBrouillon').onclick = () => {
   if (!confirm('Effacer toute la saisie en cours ?')) return;
   localStorage.removeItem(brouillonKey());
   choisir(equipe.id);
 };
+$('btnChef').onclick = () => sauverBrouillon(); // la saisie en cours reste en brouillon
 $('btnChanger').onclick = () => {
   if (!confirm('Changer d\'équipe ? (la saisie en cours est gardée en brouillon)')) return;
   location.href = location.pathname;

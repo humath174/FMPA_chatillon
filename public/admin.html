@@ -9,20 +9,26 @@
 </head>
 <body style="padding-bottom:30px">
 <header>
-  <h1>🔒 Chef de centre <span class="sous">Suivi des FMPA</span></h1>
-  <button id="deco" class="cache">Déconnexion</button>
+  <div class="logo" aria-hidden="true">🔒</div>
+  <h1>Chef de centre <span class="sous">Suivi des FMPA</span></h1>
+  <a href="./" class="btn-entete" title="Retour à la saisie FMPA">← <span class="txt-long">Saisie</span></a>
+  <button id="deco" class="cache" type="button">⏻ <span class="txt-long">Déconnexion</span></button>
 </header>
 
 <main>
   <!-- Connexion -->
   <section id="login">
-    <form class="carte" id="formLogin" style="margin-top:30px" onsubmit="return false">
-      <label for="mdp">Mot de passe du chef de centre</label>
-      <input type="password" id="mdp" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-      <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="voir" style="width:auto"> Afficher le mot de passe</label>
+    <form class="carte" id="formLogin" style="margin-top:30px;max-width:420px;margin-left:auto;margin-right:auto" onsubmit="return false">
+      <div class="login-ico" aria-hidden="true">🚒</div>
+      <h2 class="login-titre">Espace chef de centre</h2>
+      <p class="login-sous">Accès réservé au chef de centre</p>
+      <label for="mdp">Mot de passe</label>
+      <input type="password" id="mdp" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" autofocus>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:500"><input type="checkbox" id="voir"> Afficher le mot de passe</label>
       <div id="errLogin" class="erreur cache"></div>
       <div style="height:12px"></div>
       <button class="btn" id="btnLogin" type="submit">Se connecter</button>
+      <a href="./" class="lien-retour">← Retour à la saisie FMPA</a>
     </form>
   </section>
 
@@ -45,6 +51,7 @@
         <div style="height:12px"></div>
         <button class="btn" id="export">⬇️ Télécharger la feuille Excel</button>
       </div>
+      <div class="stats" id="stats"></div>
       <h2 id="nbSeances">Séances</h2>
       <div id="seances"></div>
     </div>
@@ -113,12 +120,12 @@ let equipes = [], agents = [], editAgent = null;
 async function api(url, opts = {}) {
   const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts, body: opts.body && JSON.stringify(opts.body) });
   if (r.status === 401) { montrerLogin(); throw new Error('Non connecté'); }
-  const j = await r.json();
+  const j = await r.json().catch(() => ({ error: `Erreur du serveur (${r.status})` }));
   if (!r.ok) { alert(j.error || 'Erreur'); throw new Error(j.error); }
   return j;
 }
 
-function montrerLogin() { $('login').classList.remove('cache'); $('app').classList.add('cache'); $('deco').classList.add('cache'); }
+function montrerLogin() { $('login').classList.remove('cache'); $('app').classList.add('cache'); $('deco').classList.add('cache'); $('mdp').focus(); }
 
 async function demarrer() {
   $('login').classList.add('cache'); $('app').classList.remove('cache'); $('deco').classList.remove('cache');
@@ -169,7 +176,12 @@ function filtres() {
 
 async function chargerFmpa() {
   const liste = await api('api/admin/fmpa?' + filtres());
-  $('nbSeances').textContent = `${liste.length} séance(s)`;
+  $('nbSeances').textContent = `${liste.length} séance${liste.length > 1 ? 's' : ''}`;
+  const lignes = liste.flatMap((f) => f.lignes);
+  const presents = lignes.filter((l) => l.statut === 'present').length;
+  $('stats').innerHTML = `<div class="stat"><b>${liste.length}</b><span>Séances</span></div>
+    <div class="stat"><b>${presents}</b><span>Présences</span></div>
+    <div class="stat"><b>${lignes.length ? Math.round((presents / lignes.length) * 100) + ' %' : '—'}</b><span>Taux</span></div>`;
   $('seances').innerHTML = liste.map((f) => {
     const n = (s) => f.lignes.filter((l) => l.statut === s).length;
     const sv = (s) => f.lignes.filter((l) => l.service === s).length;
